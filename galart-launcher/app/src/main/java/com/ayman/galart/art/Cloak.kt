@@ -90,6 +90,14 @@ class Cloak(private val w: Float, private val h: Float, private val back: Boolea
         for (i in q.indices) rim.taper(listOf(q[i], q[(i + 1) % q.size]), 0.9f, 0.9f)
     }
 
+    /** the cloth alone, without its lit hem */
+    fun cloth(c: Canvas) {
+        if (back) { c.drawPath(body, BACK); return }
+        c.drawPath(shards, BLACK); c.drawPath(body, BLACK)
+    }
+
+    fun hem(c: Canvas) { EDGE.alpha = 255; c.drawPath(rim, EDGE); c.drawPath(shardRim, EDGE) }
+
     fun draw(c: Canvas, e: Float) {
         if (back) { c.drawPath(body, BACK); return }
         c.drawPath(shards, BLACK)
@@ -101,11 +109,12 @@ class Cloak(private val w: Float, private val h: Float, private val back: Boolea
         c.drawPath(shardRim, EDGE)
     }
 
-    private companion object {
-        val BLACK = fill(0xFF060607.toInt())
-        val BACK = fill(Pal.mix(0xFF000000.toInt(), Pal.DARK_RED, 0.18f))
-        val BONE = fill(Pal.mix(Pal.BG, Pal.PLATE, 0.7f))
-        val COLD = fill(Pal.alpha(Pal.EDGE, 0.55f))
-        val EDGE = fill(Pal.CRIMSON)
+    companion object {
+        const val INK = 0xFF060607.toInt()
+        private val BLACK = fill(INK)
+        private val BACK = fill(Pal.mix(0xFF000000.toInt(), Pal.DARK_RED, 0.18f))
+        private val BONE = fill(Pal.mix(Pal.BG, Pal.PLATE, 0.7f))
+        private val COLD = fill(Pal.alpha(Pal.EDGE, 0.55f))
+        private val EDGE = fill(Pal.CRIMSON)
     }
 }

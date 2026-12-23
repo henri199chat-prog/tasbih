@@ -2,6 +2,18 @@
 
 Android launcher (`com.ayman.galart`, minSdk 33, no INTERNET). Original art drawn in code only. Owner: Ayman; explain in simple Arabic.
 
+- **Stage 2 (2026-12-23), 0.2.0 (2): the working launcher, delivered as `GalArtLauncher.apk`, waiting for his test on the phone.**
+  He approved the look and chose energy option 1: alive on unlock and touch, calm after a few seconds (then no frame is drawn).
+  - `Stage` = the one view that draws and gets every touch; `HomeActivity` feeds it (art, icons, clock, battery, unlock, packages);
+    `Power` = the energy (all times are there) and `Spring`; `SettingsActivity` (Compose, also the LAUNCHER icon) with placing the picture;
+    `PlainScreen` after two crashes in a minute (`Guard`); `Apps`/`Icons`, `Search`/`Slots`, `Prefs`, `Disk` (baked art as raw pixels).
+  - Bugs found in review and fixed: a rounding error in `Place.rect` crashed on some picture sizes; Home could stay black when the
+    "screen off" message came late; a box was visible in the fire round the date; the search bolt ran over the app's name; a quick tap
+    while the drawer still swung was lost; the search glass did not open the keyboard.
+  - Tests: `LogicTest`, `StageHomeTest`, `StageDrawerTest` (simulated fingers), `ScreensTest` (real activities). Pictures: `app/build/shots/stage`.
+  - Not measured (no phone here): 120 fps, cold start, battery, One UI's own transitions, real icons, keyboard. No TalkBack on Home.
+  - Signing key: private `app-keys`, folder `galart/`, pushed on branch `galart-key` (to be merged into main there; never make another).
+- Next: his feedback on 0.2.0, then stage 3 (H, My Art: one page left of Home).
 - **Stage 1 (2026-12-23), look only: waiting for Ayman's approval of the pictures.** No launcher behaviour yet, no APK, no signing key.
 - **Stage 1, second look (2026-12-23)**: Ayman sent 8 pictures: it must recall Asta's devil form (Black Clover) at first sight, his
   favourite character. What carries it, all original shapes: open torn wings beside the clock (he did not like horns: never again), the battery ring as a band of thorns, broad
@@ -17,12 +29,9 @@ Android launcher (`com.ayman.galart`, minSdk 33, no INTERNET). Original art draw
 - **The power awake (2026-12-23)**: he sent a clip of the anime and wants its effects so the launcher feels alive. `Alive.kt`:
   `AntiMagic` (thick black arms in a ragged red line, new shape 12 times a second like anime), `Burst` (fire with an eaten black edge under
   the finger), `Eye` (slit eye that opens at unlock; the clock is its pupil), `Debris`; `ArmorShader.live` moves only what burns in the
-  picture, `black` is the colourless instant before the cut. `Demo.kt` renders a film: `GALART_DEMO=0-248 GALART_PICTURE=... ./shots.sh "Demo*"`
-  (choreography there is what stage 2 drives with real touches). OPEN: life at rest breaks the brief's «zero redraws at rest»; proposed to him:
+  picture, `black` is the colourless instant before the cut. The film test (`Demo.kt`) was removed in stage 2. Was open: life at rest breaks the brief's «zero redraws at rest»; proposed to him:
   alive for a few seconds after unlock or touch, then it settles to a still picture. Real 120 fps cost not measured (no phone here).
 - `app/src/main/.../art/`: `Plates` (armor), `Cracks` (veins), `Orbs` (spheres, rims, clock ring), `Bolt` (black lightning), `Cloak`,
   `Digits`, `Slash`, `Light` (light maps + AGSL: baked once, a shader multiplies them by ENERGY), `Scene` (Home, Drawer).
 - `./shots.sh` renders the pictures into `app/build/shots` (Robolectric native graphics; must be `sdk = [36]`: the older native
   runtime does not know `shader.eval`).
-- Next: stage 2 (A-G, Home, Drawer, Settings), then stage 3 (H, My Art). Signing: as the other apps, a key of its own in the private
-  `app-keys` repo (`galart/`), made in stage 2.

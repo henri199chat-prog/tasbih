@@ -69,7 +69,11 @@ object LightMap {
         for (r in quiet) for (y in 0 until sh) for (x in 0 until sw) {
             val dx = max(0f, max(r.left - x * q / density, x * q / density - r.right))
             val dy = max(0f, max(r.top - y * q / density, y * q / density - r.bottom))
-            mask[y * sw + x] = minOf(mask[y * sw + x], smooth(0f, 9f, max(dx, dy)))
+            val far = kotlin.math.hypot(dx, dy)
+            if (far > 40f) continue
+            // round a long line of words the fire ends as fire does, not along a box
+            val soft = if (r.width() > 120 && r.height() < 40) 14f + 24f * Noise.cloud(x * q / density / 26f, y * q / density / 26f, 5) else 9f
+            mask[y * sw + x] = minOf(mask[y * sw + x], smooth(0f, soft, far))
         }
         fun at(a: FloatArray, fx: Float, fy: Float): Float {
             val x = fx.coerceIn(0f, sw - 1.001f); val y = fy.coerceIn(0f, sh - 1.001f)
@@ -141,12 +145,49 @@ half3 lit(float3 l, float e) {
 }
 """
 
+/** The same light on the CPU, for what is baked with it: [l] is a pixel of a light map; answers r, g, b in 0..255 packed. */
+object Glow {
+    private val A = floatArrayOf(0.478f, 0.027f, 0.063f)
+    private val B = floatArrayOf(0.878f, 0.063f, 0.122f)
+    private val C = floatArrayOf(1f, 0.290f, 0.239f)
+
+    private fun fire(v: Float, i: Int): Float {
+        val x = v.coerceIn(0f, 1.35f)
+        return if (x < 0.45f) A[i] * (x / 0.45f) else if (x < 0.85f) lerp(A[i], B[i], (x - 0.45f) / 0.4f) else lerp(B[i], C[i], minOf(1f, (x - 0.85f) / 0.35f))
+    }
+
+    fun lit(l: Int, e: Float, i: Int): Float {
+        val r = ((l shr 16) and 255) / 255f; val g = ((l shr 8) and 255) / 255f; val b = (l and 255) / 255f
+        val k = if (e <= 0.001f) 0f else 0.13f + 1.04f * Math.pow(e.toDouble(), 0.8).toFloat()
+        val wide = when (i) { 0 -> 0.42f; 1 -> 0.018f; else -> 0.04f }
+        return max(fire(r * k, i), fire(g * k * 0.8f, i) * smooth(0.02f, 0.5f, e)) + wide * b * Math.pow(e.toDouble(), 1.25).toFloat() * 0.9f
+    }
+
+    /** [body] with the light of [light] at energy [e] on it, once and for all: for a black ground */
+    fun onto(body: Bitmap, light: Bitmap, e: Float): Bitmap {
+        val w = body.width; val h = body.height
+        val p = IntArray(w * h); val q = IntArray(w * h)
+        body.getPixels(p, 0, w, 0, 0, w, h); light.getPixels(q, 0, w, 0, 0, w, h)
+        for (i in p.indices) {
+            val a = (p[i] ushr 24) / 255f
+            val r = ((p[i] shr 16) and 255) / 255f * a + lit(q[i], e, 0)
+            val g = ((p[i] shr 8) and 255) / 255f * a + lit(q[i], e, 1)
+            val b = (p[i] and 255) / 255f * a + lit(q[i], e, 2)
+            val o = maxOf(a, r, maxOf(g, b)).coerceIn(0f, 1f)
+            if (o <= 0f) { p[i] = 0; continue }
+            fun c(v: Float) = (v / o * 255).toInt().coerceIn(0, 255)
+            p[i] = ((o * 255).toInt() shl 24) or (c(r) shl 16) or (c(g) shl 8) or c(b)
+        }
+        return Bitmap.createBitmap(p, w, h, Bitmap.Config.ARGB_8888)
+    }
+}
+
 /** The armor and the light in its cracks, in one pass over the screen. */
 class ArmorShader(base: Bitmap, light: Bitmap) {
     private val s = RuntimeShader("""
 uniform shader steel;
 uniform shader veins;
-uniform float2 par;      // tilt, px: the cracks lie deeper than the plates
+uniform float2 par;      // tilt, px: the world lies deeper than the clock and the apps
 uniform float rest;      // the sealed energy
 uniform float3 touch;    // finger x, y and how far its energy has come (px)
 uniform float touchE;
@@ -162,8 +203,9 @@ uniform float dim;       // how far the armor sinks behind the drawer
 $RAMP
 $NOISE
 half4 main(float2 p) {
-    float3 l = veins.eval(p + par).rgb;
-    float2 q = p;
+    float2 w = p + par;
+    float3 l = veins.eval(w).rgb;
+    float2 q = w;
     float flick = 1.0;
     if (live > 0.0) {
         // only what burns moves: it is pushed about by air that rises
@@ -173,7 +215,7 @@ half4 main(float2 p) {
         float m = smoothstep(0.12, 0.75, l.b) * live * (1.0 - smoothstep(ground - 60.0, ground, p.y));
         q += float2(a - 0.75, (c - 0.75) * 1.5 + 0.12) * 15.0 * px * m;
         flick = 1.0 + (noise(u * 0.018 + float2(5.0, t * 1.3)) - 0.42) * 1.5 * live;
-        l = mix(l, veins.eval(q + par).rgb, m);
+        l = mix(l, veins.eval(q).rgb, m);
     }
     float3 b = steel.eval(q).rgb;
     float e = rest;
@@ -183,13 +225,13 @@ half4 main(float2 p) {
         e = max(e, rest + touchE * (1.0 - smoothstep(0.25, 1.0, d)));
     }
     if (wave.z > 0.0) {
-        float d = distance(p, wave.xy) - wave.z;
-        float front = exp(-d * d / 5200.0);
-        seen = 1.0 - smoothstep(-190.0, 70.0, d);
-        e = d > 0.0 ? waveE.x * front : max(waveE.y, waveE.x * exp(d / 330.0));
+        float d = (distance(p, wave.xy) - wave.z) / px;
+        float front = exp(-d * d / 660.0);
+        seen = 1.0 - smoothstep(-68.0, 25.0, d);
+        e = d > 0.0 ? waveE.x * front : max(waveE.y, waveE.x * exp(d / 117.0));
     }
     if (rise.y > 0.0) {
-        float d = (p.y - rise.x) / 220.0;
+        float d = (p.y - rise.x) / (78.0 * px);
         e = max(e, rise.y * exp(-d * d));
     }
     e *= flick;
@@ -203,8 +245,8 @@ half4 main(float2 p) {
     val paint = Paint().apply { shader = s }
 
     init {
-        s.setInputShader("steel", BitmapShader(base, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP))
-        s.setInputBuffer("veins", BitmapShader(light, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { filterMode = BitmapShader.FILTER_MODE_LINEAR })
+        s.setInputShader("steel", BitmapShader(base, Shader.TileMode.MIRROR, Shader.TileMode.MIRROR))
+        s.setInputBuffer("veins", BitmapShader(light, Shader.TileMode.MIRROR, Shader.TileMode.MIRROR).apply { filterMode = BitmapShader.FILTER_MODE_LINEAR })
         rest(0.1f); touch(0f, 0f, 1f, 0f); wave(0f, 0f, 0f, 0f, 0f); rise(0f, 0f); dim(1f); live(0f, 0f, 0f, 1f); parallax(0f, 0f)
     }
 

@@ -19,7 +19,19 @@ sealed interface Backdrop {
     /** a black sun in a red sky, and under it the torn cloak the apps lie on */
     data object Eclipse : Backdrop
     /** a picture of his own, darkened where words and icons are */
-    class Picture(val image: Bitmap) : Backdrop
+    class Picture(val image: Bitmap, val place: Place = Place()) : Backdrop
+}
+
+/** Which part of the picture is seen: [zoom] 1 = it just covers the screen; [cx],[cy] = the point of it (0..1) in the middle. */
+class Place(val zoom: Float = 1f, val cx: Float = 0.5f, val cy: Float = 0.5f) {
+    /** where the whole picture lies on a screen of [w] x [h]; never leaves a gap */
+    fun rect(iw: Float, ih: Float, w: Float, h: Float): RectF {
+        val s = max(w / iw, h / ih) * zoom.coerceIn(1f, 5f)
+        val pw = iw * s; val ph = ih * s
+        val x = (w / 2 - cx * pw).coerceIn(minOf(0f, w - pw), 0f)
+        val y = (h / 2 - cy * ph).coerceIn(minOf(0f, h - ph), 0f)
+        return RectF(x, y, x + pw, y + ph)
+    }
 }
 
 object EclipseArt {
@@ -96,11 +108,7 @@ object EclipseArt {
 }
 
 object PictureArt {
-    private fun place(l: Layout, b: Bitmap): RectF {
-        val s = max(l.w / b.width, l.h / b.height)
-        val w = b.width * s; val h = b.height * s
-        return RectF((l.w - w) / 2, (l.h - h) / 2, (l.w + w) / 2, (l.h + h) / 2)
-    }
+    private fun place(l: Layout, p: Backdrop.Picture): RectF = p.place.rect(p.image.width.toFloat(), p.image.height.toFloat(), l.w, l.h)
 
     private fun shade(y0: Float, y1: Float, a: Float, b: Float) = Paint().apply { shader = LinearGradient(0f, y0, 0f, y1, Pal.alpha(0xFF030303.toInt(), a), Pal.alpha(0xFF030303.toInt(), b), Shader.TileMode.CLAMP) }
 
@@ -116,17 +124,17 @@ object PictureArt {
         c.drawRoundRect(RectF(l.w / 2 - 66, y - 9, l.w / 2 + 66, y + 9), 9f, 9f, fill(0xC8000000.toInt()).apply { maskFilter = android.graphics.BlurMaskFilter(9f, android.graphics.BlurMaskFilter.Blur.NORMAL) })
     }
 
-    fun paint(c: Canvas, l: Layout, b: Bitmap) {
-        c.drawBitmap(b, null, place(l, b), Paint(Paint.FILTER_BITMAP_FLAG))
+    fun paint(c: Canvas, l: Layout, p: Backdrop.Picture) {
+        c.drawBitmap(p.image, null, place(l, p), Paint(Paint.FILTER_BITMAP_FLAG))
         c.drawColor(0x66000000)
         veil(c, l)
     }
 
     /** the red of the picture itself is what burns when the energy comes: alpha = how much */
-    fun embers(l: Layout, b: Bitmap, pw: Int, ph: Int): Bitmap {
+    fun embers(l: Layout, p: Backdrop.Picture, pw: Int, ph: Int): Bitmap {
         val w = pw / 4; val h = ph / 4
         val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        Canvas(out).apply { scale(w / l.w, h / l.h); drawBitmap(b, null, place(l, b), Paint(Paint.FILTER_BITMAP_FLAG)); veil(this, l) }
+        Canvas(out).apply { scale(w / l.w, h / l.h); drawBitmap(p.image, null, place(l, p), Paint(Paint.FILTER_BITMAP_FLAG)); veil(this, l) }
         val px = IntArray(w * h)
         out.getPixels(px, 0, w, 0, 0, w, h)
         for (i in px.indices) {
