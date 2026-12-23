@@ -48,7 +48,7 @@ object LightMap {
      * Bakes what [draw] paints in white (in dp) into a light map of [pw] x [ph] pixels; [quiet] are places where no
      * light may ever be: behind words.
      */
-    fun bake(pw: Int, ph: Int, density: Float, quiet: List<RectF> = emptyList(), near: Float = 1f, wide: Float = 1f, sky: Bitmap? = null, draw: Canvas.() -> Unit): Bitmap {
+    fun bake(pw: Int, ph: Int, density: Float, quiet: List<RectF> = emptyList(), near: Float = 1f, wide: Float = 1f, sky: Bitmap? = null, embers: Bitmap? = null, draw: Canvas.() -> Unit): Bitmap {
         val full = Bitmap.createBitmap(pw, ph, Bitmap.Config.ARGB_8888)
         Canvas(full).apply { scale(density, density); draw() }
         if (quiet.isNotEmpty()) Canvas(full).apply {
@@ -80,6 +80,17 @@ object LightMap {
             return lerp(lerp(a[o], a[o + i1], u), lerp(a[o + j1], a[o + i1 + j1], u), v)
         }
         for (i in g.indices) { g[i] *= mask[i]; b[i] *= mask[i] }
+        // what glows by itself in a picture ([embers]: opaque = burns)
+        if (embers != null) {
+            val o = Bitmap.createScaledBitmap(embers, sw, sh, true)
+            val sp = IntArray(sw * sh)
+            o.getPixels(sp, 0, sw, 0, 0, sw, sh)
+            for (i in sp.indices) {
+                val v = (sp[i] ushr 24) / 255f * mask[i]
+                g[i] = max(g[i], v * 0.62f / 2.6f / near)
+                b[i] = max(b[i], v * 0.9f / 7f / wide)
+            }
+        }
         // where the sky is open, smoke waits for the light ([sky] = opaque where something stands before it)
         if (sky != null) {
             val o = Bitmap.createScaledBitmap(sky, sw, sh, true)

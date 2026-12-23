@@ -11,6 +11,9 @@ Android launcher (`com.ayman.galart`, minSdk 33, no INTERNET). Original art draw
 - **Third look (2026-12-23)**: he did not like the armor as a whole. Two other directions sent, waiting for his choice (`Backdrop`):
   A `Eclipse` (black sun in a red storm, black lightning, the torn cloak under the apps), B `Picture` (his own picture, darkened where
   words and icons are). `GALART_PICTURE=/path ./shots.sh looks` renders B; never commit his pictures (public repo, not our art).
+- **He chose B** («the one with Asta»): his picture behind everything; its own red burns with the energy (`PictureArt.embers` in the
+  light map), black lightning on touch, the drawer as torn black cloth. All five scenes rendered on it; waiting for «موافق» for stage 2.
+  Stage 2 needs: pick and place the picture (Photo Picker, drag to put the face between clock and apps); `Eclipse` when there is none.
 - `app/src/main/.../art/`: `Plates` (armor), `Cracks` (veins), `Orbs` (spheres, rims, clock ring), `Bolt` (black lightning), `Cloak`,
   `Digits`, `Slash`, `Light` (light maps + AGSL: baked once, a shader multiplies them by ENERGY), `Scene` (Home, Drawer).
 - `./shots.sh` renders the pictures into `app/build/shots` (Robolectric native graphics; must be `sdk = [36]`: the older native

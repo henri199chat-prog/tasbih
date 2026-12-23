@@ -74,7 +74,7 @@ class HomeScene(val l: Layout, private val d: Float, private val fonts: Fonts, v
                 is Backdrop.Eclipse -> EclipseArt.paint(this, l, EclipseArt.smoke(l, pw, ph))
                 is Backdrop.Picture -> PictureArt.paint(this, l, back.image)
             }
-            burn(this, band)
+            if (armor) burn(this, band) else drawPath(band, fill(Pal.mix(0xFF000000.toInt(), Pal.DARK_RED, 0.3f)))
             if (armor) {
                 for (i in 0 until 8) Plates.name(this, quiet[i].left, quiet[i].top, quiet[i].width(), quiet[i].height())
                 Plates.name(this, dateBox.left, dateBox.top, dateBox.width(), dateBox.height())
@@ -83,7 +83,7 @@ class HomeScene(val l: Layout, private val d: Float, private val fonts: Fonts, v
             word(this, date, l.w / 2, l.ringY + l.ringR + 36f, 200f, 13f)
         }
         val white = fill(0xFFFFFFFF.toInt())
-        val light = LightMap.bake(pw, ph, d, quiet, near = 0.75f, wide = 0.6f, sky = sky) {
+        val light = LightMap.bake(pw, ph, d, quiet, near = 0.75f, wide = 0.6f, sky = sky, embers = (back as? Backdrop.Picture)?.let { PictureArt.embers(l, it.image, pw, ph) }) {
             if (armor) {
                 drawPath(marks, white); drawPath(Cracks.path(veins), white)
                 // the dock lies over what is under it, and has its own band
@@ -188,7 +188,7 @@ class DrawerScene(private val l: Layout, private val d: Float, private val fonts
     private val r = 26f
     private val cols = 4
     private val cellH = 98f
-    private val cloak = Cloak(l.w, l.h)
+    private val cloak = Cloak(l.w, l.h, bare = true)
     private val far = Cloak(l.w, l.h, back = true)
     private val glowTop = 150f
     private val glowBmp: Bitmap

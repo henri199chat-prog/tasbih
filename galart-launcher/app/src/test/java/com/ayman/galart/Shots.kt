@@ -86,14 +86,13 @@ class Shots {
         shot("A1-eclipse") { e.draw(this, HomeState()) }
         shot("A2-eclipse-awake") { e.draw(this, awake()) }
         val pic = System.getenv("GALART_PICTURE") ?: return
-        val b = HomeScene(l, d, f, home, "21:47", "الأربعاء 23 ديسمبر", 0.72f, Backdrop.Picture(android.graphics.BitmapFactory.decodeFile(pic)))
-        shot("B1-picture") { b.draw(this, HomeState()) }
+        states(HomeScene(l, d, f, home, "21:47", "الأربعاء 23 ديسمبر", 0.72f, Backdrop.Picture(android.graphics.BitmapFactory.decodeFile(pic))), f, "B")
     }
 
-    @Test fun all() {
-        val f = fonts()
-        val scene = HomeScene(l, d, f, home, "21:47", "الأربعاء 23 ديسمبر", 0.72f)
-        shot("1-sealed") { scene.draw(this, HomeState()) }
+    @Test fun all() { val f = fonts(); states(HomeScene(l, d, f, home, "21:47", "الأربعاء 23 ديسمبر", 0.72f), f, "") }
+
+    private fun states(scene: HomeScene, f: Fonts, p: String) {
+        shot(p + "1-sealed") { scene.draw(this, HomeState()) }
 
         val fx = l.w * 0.86f
         val fy = l.favY(0) - 112f
@@ -103,10 +102,10 @@ class Shots {
             embers = Embers(26, fx, fy, 84f, 92f, 4); embersE = 0.85f
             bolts.add(Bolt(P(fx, fy), P(l.favorites[2].x + 14, l.favorites[2].y - l.orbR + 4), 31, 4.6f)); bolts.add(Bolt(P(fx, fy), P(l.favorites[3].x, l.favorites[3].y - l.orbR), 44, 3f)); boltE = 1f
         }
-        shot("2-awakened") { scene.draw(this, awake) }
+        shot(p + "2-awakened") { scene.draw(this, awake) }
 
         val drawer = DrawerScene(l, d, f, all, "ابحث عن تطبيق", "ابتثجحخدذرزسشصضطظعغفقكلمنهوي")
-        shot("3-drawer-half") {
+        shot(p + "3-drawer-half") {
             scene.draw(this, HomeState().apply { dim = 0.6f; rest = 0.22f })
             drawer.draw(this, l.h * 0.47f, 0.62f, 1f)
         }
@@ -117,7 +116,7 @@ class Shots {
             for (i in 0 until 12) { val p = (l.favorites + l.dock)[i]; orbE[i] = if (i == 2) 1f else 0.18f + 0.4f * (1 - smooth(60f, 260f, kotlin.math.hypot(p.x - tap.x, p.y - tap.y))) }
         }
         val slash = Slash(tap.x, tap.y, l.w, l.h)
-        shot("4-launch-slash") {
+        shot(p + "4-launch-slash") {
             save(); scale(d, d)
             slash.draw(this, 1f) { save(); scale(1 / d, 1 / d); scene.draw(this, launch); restore() }
             restore()
@@ -129,6 +128,6 @@ class Shots {
             for (i in 0 until 12) { val p = (l.favorites + l.dock)[i]; val q = kotlin.math.hypot(p.x - l.w / 2, p.y - l.ringY); val on = 1 - smooth(front - 40, front + 16, q); orbIn[i] = on; orbE[i] = on * lerp(0.5f, 1f, smooth(front - 160, front - 20, q)) }
             embers = Embers(40, l.w / 2, l.ringY, 190f, 300f, 9, up = false); embersE = 0.8f
         }
-        shot("5-awakening") { scene.draw(this, wake) }
+        shot(p + "5-awakening") { scene.draw(this, wake) }
     }
 }
