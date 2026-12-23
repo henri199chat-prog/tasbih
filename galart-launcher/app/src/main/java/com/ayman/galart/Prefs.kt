@@ -15,6 +15,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.io.File
 
@@ -25,6 +26,8 @@ data class Settings(
     val mono: Boolean = true,
     val effects: Power.Level = Power.Level.FULL,
     val haptics: Boolean = true,
+    /** the effects go on although the phone saves power: only if he says so */
+    val always: Boolean = false,
     /** when his picture was chosen; 0 = none, the black sun is there instead */
     val picture: Long = 0,
     val zoom: Float = 1f, val cx: Float = 0.5f, val cy: Float = 0.5f,
@@ -35,14 +38,14 @@ private val Context.store: DataStore<Preferences> by preferencesDataStore("setti
 class Prefs(private val c: Context) {
     private object K {
         val slots = stringPreferencesKey("slots"); val columns = intPreferencesKey("columns"); val mono = booleanPreferencesKey("mono")
-        val effects = stringPreferencesKey("effects"); val haptics = booleanPreferencesKey("haptics"); val picture = longPreferencesKey("picture")
+        val effects = stringPreferencesKey("effects"); val haptics = booleanPreferencesKey("haptics"); val picture = longPreferencesKey("picture"); val always = booleanPreferencesKey("always")
         val zoom = floatPreferencesKey("zoom"); val cx = floatPreferencesKey("cx"); val cy = floatPreferencesKey("cy")
     }
 
     val flow: Flow<Settings> = c.store.data.map { p ->
         Settings(
             p[K.slots]?.let { Slots.parse(it) }, (p[K.columns] ?: 4).coerceIn(4, 5), p[K.mono] ?: true,
-            Power.Level.entries.firstOrNull { it.name == p[K.effects] } ?: Power.Level.FULL, p[K.haptics] ?: true,
+            Power.Level.entries.firstOrNull { it.name == p[K.effects] } ?: Power.Level.FULL, p[K.haptics] ?: true, p[K.always] ?: false,
             p[K.picture] ?: 0, p[K.zoom] ?: 1f, p[K.cx] ?: 0.5f, p[K.cy] ?: 0.5f,
         )
     }.distinctUntilChanged()
@@ -52,6 +55,21 @@ class Prefs(private val c: Context) {
     suspend fun mono(on: Boolean) { c.store.edit { it[K.mono] = on } }
     suspend fun effects(l: Power.Level) { c.store.edit { it[K.effects] = l.name } }
     suspend fun haptics(on: Boolean) { c.store.edit { it[K.haptics] = on } }
+    suspend fun always(on: Boolean) { c.store.edit { it[K.always] = on } }
+
+    /**
+     * His own build carries the picture he chose (asset "start.webp", never in the repo): it is there from the first
+     * moment. Once he chose another one, or none, it does not come back.
+     */
+    suspend fun gift() {
+        val had = c.store.data.first()[K.picture]
+        if (had == 0L || had != null && file(c).exists()) return
+        val t = File.createTempFile("gift", null, c.cacheDir)
+        val there = runCatching { c.assets.open("start.webp").use { i -> t.outputStream().use { i.copyTo(it) } }; true }.getOrDefault(false)
+        if (there) c.store.edit { if (it[K.picture] == had && t.renameTo(file(c))) it[K.picture] = System.currentTimeMillis() }
+        t.delete()
+    }
+
     suspend fun noPicture() { c.store.edit { it[K.picture] = 0 }; file(c).delete() }
 
     /** the new picture ([draft]) becomes the one in use, seen as he placed it */

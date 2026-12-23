@@ -90,7 +90,9 @@ class SettingsActivity : ComponentActivity() {
         var draft by remember { mutableStateOf<Bitmap?>(null) }
         var fresh by remember { mutableStateOf(false) }
         var busy by remember { mutableStateOf(false) }
-        val home = isHome()
+        val home = now { isHomeNow() }
+        val saving = now { getSystemService(android.os.PowerManager::class.java).isPowerSaveMode }
+        LaunchedEffect(Unit) { withContext(Dispatchers.IO) { app.prefs.gift() } }
         val ask = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {}
         val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
             if (uri != null) lifecycleScope.launch {
@@ -109,6 +111,12 @@ class SettingsActivity : ComponentActivity() {
         }
         Column(Modifier.fillMaxSize().background(Ink).verticalScroll(rememberScrollState()).safeDrawingPadding().padding(horizontal = 18.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Say("GalArt", 26, FontWeight.Bold)
+            // the first thing he must know: why nothing moves
+            if (saving && s.effects != Power.Level.OFF && !s.always) Block(Red) {
+                Say("التأثيرات واقفة: توفير الطاقة شاعل", 17, FontWeight.Bold)
+                Say("تنجم تخلّيها تخدم حتى مع توفير الطاقة. تاكل شوية بطارية كي تكون الشاشة الرئيسية قدّامك وتتحرّك.", 13, dim = true)
+                Press("شعّل التأثيرات", main = true) { lifecycleScope.launch { app.prefs.always(true) } }
+            }
             if (!home) Block(Red) {
                 Say("1. اجعل GalArt الشاشة الرئيسية", 17, FontWeight.Bold)
                 Say("تنجم ترجع للقديمة وقت اللي تحب، من هنا.", 13, dim = true)
@@ -119,7 +127,7 @@ class SettingsActivity : ComponentActivity() {
             }
             Block(if (s.picture == 0L) Red else Edge) {
                 Say(if (s.picture == 0L) "صورتك في الخلفية" else "صورتك", 17, FontWeight.Bold)
-                Say("اختار صورة آستا من تليفونك، وحرّكها بصبعك باش الوجه يجي بين الساعة والتطبيقات. الصورة ما تخرجش من التليفون.", 13, dim = true)
+                Say("اختار صورة من تليفونك، وحرّكها بصبعك باش الوجه يجي بين الساعة والتطبيقات. الصورة ما تخرجش من التليفون.", 13, dim = true)
                 Press(if (busy) "نحل في الصورة…" else if (s.picture == 0L) "اختار صورة" else "بدّل الصورة", main = s.picture == 0L) { if (!busy) pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
                 if (s.picture != 0L) {
                     Press("حرّكها من جديد") { lifecycleScope.launch { draft = withContext(Dispatchers.IO) { Prefs.draft(this@SettingsActivity).delete(); Prefs.open(Prefs.file(this@SettingsActivity), 2200) }; fresh = false } }
@@ -128,8 +136,9 @@ class SettingsActivity : ComponentActivity() {
             }
             Block { Say("التأثيرات", 17, FontWeight.Bold)
                 Choose(listOf("كاملة" to Power.Level.FULL, "خفيفة" to Power.Level.REDUCED, "مطفية" to Power.Level.OFF), s.effects) { lifecycleScope.launch { app.prefs.effects(it) } }
-                Say(when (s.effects) { Power.Level.FULL -> "حيّة كي تحل التليفون وكي تلمس، ومن بعد تهدى وحدها."; Power.Level.REDUCED -> "ضوء كي تلمس فقط، بلا نار تتحرّك ولا برق."; Power.Level.OFF -> "بلا حتى حركة." } + " كي توفير الطاقة يكون شاعل، تتطفى وحدها.", 13, dim = true)
+                Say(when (s.effects) { Power.Level.FULL -> "حيّة كي تحل التليفون وكي تلمس، ومن بعد تهدى وحدها."; Power.Level.REDUCED -> "ضوء كي تلمس فقط، بلا نار تتحرّك ولا برق."; Power.Level.OFF -> "بلا حتى حركة." }, 13, dim = true)
             }
+            if (s.effects != Power.Level.OFF) Switch("التأثيرات حتى مع توفير الطاقة", s.always) { lifecycleScope.launch { app.prefs.always(it) } }
             Block { Say("الأيقونات", 17, FontWeight.Bold); Choose(listOf("بيضاء" to true, "أصلية" to false), s.mono) { lifecycleScope.launch { app.prefs.mono(it) } }
                 Say("البيضاء كان للتطبيقات اللي عندها رسم بلون واحد، والباقي يبقى بأيقونتو.", 13, dim = true) }
             Block { Say("أعمدة الدرج", 17, FontWeight.Bold); Choose(listOf("4" to 4, "5" to 5), s.columns) { lifecycleScope.launch { app.prefs.columns(it) } } }
@@ -143,10 +152,10 @@ class SettingsActivity : ComponentActivity() {
 
     /** asked again every time the screen comes back: he may have changed it outside */
     @Composable
-    private fun isHome(): Boolean {
-        var v by remember { mutableStateOf(isHomeNow()) }
+    private fun now(ask: () -> Boolean): Boolean {
+        var v by remember { mutableStateOf(ask()) }
         val o = LocalLifecycleOwner.current
-        LaunchedEffect(o) { o.repeatOnLifecycle(Lifecycle.State.RESUMED) { v = isHomeNow() } }
+        LaunchedEffect(o) { o.repeatOnLifecycle(Lifecycle.State.RESUMED) { v = ask() } }
         return v
     }
 

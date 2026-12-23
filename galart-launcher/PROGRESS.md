@@ -13,7 +13,12 @@ Android launcher (`com.ayman.galart`, minSdk 33, no INTERNET). Original art draw
   - Tests: `LogicTest`, `StageHomeTest`, `StageDrawerTest` (simulated fingers), `ScreensTest` (real activities). Pictures: `app/build/shots/stage`.
   - Not measured (no phone here): 120 fps, cold start, battery, One UI's own transitions, real icons, keyboard. No TalkBack on Home.
   - Signing key: private `app-keys`, folder `galart/`, merged into main there (2026-12-23); never make another.
-- Next: his feedback on 0.2.0, then stage 3 (H, My Art: one page left of Home).
+- **0.2.1 (3), 2026-12-23**: his first try on the phone: no effects, no Asta. Power saving was on (leaf in the battery icon), which the brief says
+  stops everything, and nothing told him. Now Settings says it first, with one button («التأثيرات حتى مع توفير الطاقة», `Settings.always`).
+  His chosen picture is in his own build from the start (`Prefs.gift`): `/home/user/galart-private/start.webp`, outside this public repo;
+  a build without that folder starts with the black sun. The settings app is found by name (Secure Folder took its place before).
+  A launcher cannot change the lock screen: proposed to him, waiting for his answer (live wallpaper of ours, or a still picture).
+- Next: his feedback on 0.2.1, then stage 3 (H, My Art: one page left of Home).
 - **Stage 1 (2026-12-23), look only: waiting for Ayman's approval of the pictures.** No launcher behaviour yet, no APK, no signing key.
 - **Stage 1, second look (2026-12-23)**: Ayman sent 8 pictures: it must recall Asta's devil form (Black Clover) at first sight, his
   favourite character. What carries it, all original shapes: open torn wings beside the clock (he did not like horns: never again), the battery ring as a band of thorns, broad

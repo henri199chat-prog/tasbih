@@ -16,9 +16,11 @@ android {
         applicationId = "com.ayman.galart"
         minSdk = 33
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.2.1"
     }
+    // his own picture for his own build, kept outside this public repo; without it the app simply starts with the black sun
+    rootProject.file("../../galart-private").takeIf { it.isDirectory }?.let { sourceSets["main"].assets.srcDir(it) }
     signingConfigs {
         if (keyDir != null) create("release") {
             val p = Properties().apply { keyDir.resolve("keystore.properties").inputStream().use { load(it) } }

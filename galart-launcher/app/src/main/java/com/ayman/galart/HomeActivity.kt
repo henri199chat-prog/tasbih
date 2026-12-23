@@ -80,7 +80,7 @@ class HomeActivity : ComponentActivity(), Stage.Host {
         lifecycleScope.launch {
             // first what he sees first: the picture, the clock and his twelve apps; everything else after that
             val list = async(Dispatchers.IO) { app.apps.remembered().ifEmpty { app.apps.reload() } }
-            set = withContext(Dispatchers.IO) { app.prefs.flow.first() }
+            set = withContext(Dispatchers.IO) { app.prefs.gift(); app.prefs.flow.first() }
             known = true
             obey()
             val face = async(Dispatchers.Default) { face() }
@@ -254,8 +254,7 @@ class HomeActivity : ComponentActivity(), Stage.Host {
     /** full, reduced or off: as he chose, and never more than the phone allows now */
     private fun obey() {
         val s = stage ?: return
-        val saving = getSystemService(PowerManager::class.java).isPowerSaveMode || !android.animation.ValueAnimator.areAnimatorsEnabled()
-        s.power.level = if (saving) Power.Level.OFF else set.effects
+        s.power.level = if (stopped(this, set)) Power.Level.OFF else set.effects
         s.haptics = set.haptics
         s.run()
     }
@@ -348,6 +347,13 @@ class HomeActivity : ComponentActivity(), Stage.Host {
             runCatching { startActivity(Intent(Intent.ACTION_DELETE, Uri.fromParts("package", a.cn.packageName, null)).putExtra(Intent.EXTRA_USER, a.user)) }.onFailure { say("ما نجمتش نحذفو") }
         })
         return v
+    }
+
+    companion object {
+        /** the phone wants no motion now. (Saving power may switch animations off by itself, so then only his choice counts.) */
+        fun stopped(c: Context, s: Settings): Boolean =
+            if (c.getSystemService(PowerManager::class.java).isPowerSaveMode) !s.always
+            else android.provider.Settings.Global.getFloat(c.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
     }
 
     private fun keep(f: (List<String>) -> List<String>) { lifecycleScope.launch { app.prefs.slots(f) } }

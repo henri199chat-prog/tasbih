@@ -146,7 +146,7 @@ class Apps(private val c: Context) {
         val dock = listOf(pick(ask(Intent.ACTION_DIAL)), pick(cat(Intent.CATEGORY_APP_MESSAGING)), pick(ask(Intent.ACTION_VIEW, "https://example.com")), pick(ask(android.provider.MediaStore.ACTION_IMAGE_CAPTURE)))
         val fav = listOf(
             pick(cat(Intent.CATEGORY_APP_GALLERY)), pick(listOf("com.whatsapp")), pick(listOf("com.google.android.youtube")), pick(ask(android.provider.AlarmClock.ACTION_SHOW_ALARMS)),
-            pick(ask(android.provider.Settings.ACTION_SETTINGS)), pick(cat(Intent.CATEGORY_APP_MUSIC)), pick(cat(Intent.CATEGORY_APP_MAPS)), pick(cat(Intent.CATEGORY_APP_MARKET)),
+            pick(listOf("com.android.settings")).ifEmpty { pick(ask(android.provider.Settings.ACTION_SETTINGS)) }, pick(cat(Intent.CATEGORY_APP_MUSIC)), pick(cat(Intent.CATEGORY_APP_MAPS)), pick(cat(Intent.CATEGORY_APP_MARKET)),
         )
         return fav + dock
     }
