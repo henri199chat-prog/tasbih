@@ -12,7 +12,7 @@ Android launcher (`com.ayman.galart`, minSdk 33, no INTERNET). Original art draw
     while the drawer still swung was lost; the search glass did not open the keyboard.
   - Tests: `LogicTest`, `StageHomeTest`, `StageDrawerTest` (simulated fingers), `ScreensTest` (real activities). Pictures: `app/build/shots/stage`.
   - Not measured (no phone here): 120 fps, cold start, battery, One UI's own transitions, real icons, keyboard. No TalkBack on Home.
-  - Signing key: private `app-keys`, folder `galart/`, pushed on branch `galart-key` (to be merged into main there; never make another).
+  - Signing key: private `app-keys`, folder `galart/`, merged into main there (2026-12-23); never make another.
 - Next: his feedback on 0.2.0, then stage 3 (H, My Art: one page left of Home).
 - **Stage 1 (2026-12-23), look only: waiting for Ayman's approval of the pictures.** No launcher behaviour yet, no APK, no signing key.
 - **Stage 1, second look (2026-12-23)**: Ayman sent 8 pictures: it must recall Asta's devil form (Black Clover) at first sight, his
