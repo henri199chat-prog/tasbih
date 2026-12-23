@@ -85,10 +85,12 @@ object LightMap {
             val o = Bitmap.createScaledBitmap(embers, sw, sh, true)
             val sp = IntArray(sw * sh)
             o.getPixels(sp, 0, sw, 0, 0, sw, sh)
+            val raw = FloatArray(sw * sh) { (sp[it] ushr 24) / 255f }
+            val big = blur(raw, sw, sh, max(2, (9f * density / q).toInt()))
             for (i in sp.indices) {
-                val v = (sp[i] ushr 24) / 255f * mask[i]
+                val v = raw[i] * mask[i]
                 g[i] = max(g[i], v * 0.62f / 2.6f / near)
-                b[i] = max(b[i], v * 0.9f / 7f / wide)
+                b[i] = max(b[i], smooth(0.12f, 0.6f, big[i]) * mask[i] * 0.9f / 7f / wide)
             }
         }
         // where the sky is open, smoke waits for the light ([sky] = opaque where something stands before it)
@@ -151,11 +153,29 @@ uniform float touchE;
 uniform float3 wave;     // a front that travels: centre x, y and its radius (px)
 uniform float2 waveE;    // energy at the front, and behind it
 uniform float2 rise;     // charging: height of the wave (px) and its energy
+uniform float t;         // seconds, while it lives
+uniform float live;      // how much what burns moves
+uniform float black;     // the instant of a blow: all colour gone but the light
+uniform float px;        // pixels in a dp
+uniform float ground;    // below this nothing sways (px)
 uniform float dim;       // how far the armor sinks behind the drawer
 $RAMP
+$NOISE
 half4 main(float2 p) {
-    float3 b = steel.eval(p).rgb;
     float3 l = veins.eval(p + par).rgb;
+    float2 q = p;
+    float flick = 1.0;
+    if (live > 0.0) {
+        // only what burns moves: it is pushed about by air that rises
+        float2 u = p / px;
+        float a = noise(u * 0.022 + float2(0.0, t * 0.85)) + 0.5 * noise(u * 0.06 + float2(3.0, t * 1.7));
+        float c = noise(u * 0.022 + float2(17.0, t * 0.75)) + 0.5 * noise(u * 0.06 + float2(9.0, t * 1.9));
+        float m = smoothstep(0.12, 0.75, l.b) * live * (1.0 - smoothstep(ground - 60.0, ground, p.y));
+        q += float2(a - 0.75, (c - 0.75) * 1.5 + 0.12) * 15.0 * px * m;
+        flick = 1.0 + (noise(u * 0.018 + float2(5.0, t * 1.3)) - 0.42) * 1.5 * live;
+        l = mix(l, veins.eval(q + par).rgb, m);
+    }
+    float3 b = steel.eval(q).rgb;
     float e = rest;
     float seen = 1.0;
     if (touchE > 0.0) {
@@ -172,6 +192,9 @@ half4 main(float2 p) {
         float d = (p.y - rise.x) / 220.0;
         e = max(e, rise.y * exp(-d * d));
     }
+    e *= flick;
+    b = mix(b, float3(dot(b, float3(0.3, 0.5, 0.2)) * 0.22), black);
+    e *= 1.0 - 0.85 * black;
     // light falls on the steel beside it: the plates are seen only where there is something to see them by
     half3 o = half3(b) * seen * (1.0 + half3(5.0, 0.5, 0.7) * l.b * pow(e, 1.1));
     o += lit(l, e);
@@ -182,13 +205,14 @@ half4 main(float2 p) {
     init {
         s.setInputShader("steel", BitmapShader(base, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP))
         s.setInputBuffer("veins", BitmapShader(light, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { filterMode = BitmapShader.FILTER_MODE_LINEAR })
-        rest(0.1f); touch(0f, 0f, 1f, 0f); wave(0f, 0f, 0f, 0f, 0f); rise(0f, 0f); dim(1f); parallax(0f, 0f)
+        rest(0.1f); touch(0f, 0f, 1f, 0f); wave(0f, 0f, 0f, 0f, 0f); rise(0f, 0f); dim(1f); live(0f, 0f, 0f, 1f); parallax(0f, 0f)
     }
 
     fun rest(e: Float) = s.setFloatUniform("rest", e)
     fun touch(x: Float, y: Float, r: Float, e: Float) { s.setFloatUniform("touch", x, y, r); s.setFloatUniform("touchE", e) }
     fun wave(x: Float, y: Float, r: Float, front: Float, behind: Float) { s.setFloatUniform("wave", x, y, r); s.setFloatUniform("waveE", front, behind) }
     fun rise(y: Float, e: Float) = s.setFloatUniform("rise", y, e)
+    fun live(t: Float, amount: Float, black: Float, density: Float, ground: Float = 0f) { s.setFloatUniform("ground", ground); s.setFloatUniform("t", t); s.setFloatUniform("live", amount); s.setFloatUniform("black", black); s.setFloatUniform("px", density) }
     fun dim(d: Float) = s.setFloatUniform("dim", d)
     fun parallax(x: Float, y: Float) = s.setFloatUniform("par", x, y)
 }

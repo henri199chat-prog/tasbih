@@ -27,6 +27,11 @@ class HomeState {
     var embersE = 0f
     val bolts = ArrayList<Bolt>()
     var boltE = 0f
+    /** the power awake: seconds, how much the fire moves, the black instant, and what is out there */
+    var time = 0f; var live = 0f; var black = 0f
+    val arms = ArrayList<AntiMagic>()
+    var burst: Burst? = null
+    var debris: Debris? = null; var debrisE = 0f
     /** each orb: its energy, and how much of it is there at all (the awakening) */
     val orbE = FloatArray(12) { 0.1f }
     val orbIn = FloatArray(12) { 1f }
@@ -144,6 +149,7 @@ class HomeScene(val l: Layout, private val d: Float, private val fonts: Fonts, v
         shader.touch(s.touchX * d, s.touchY * d, s.touchR * d, s.touchE)
         shader.wave(l.w / 2 * d, l.ringY * d, s.waveR * d, s.waveFront, s.waveBehind)
         shader.dim(s.dim)
+        shader.live(s.time, s.live, s.black, d, l.dockTop * d)
         c.drawRect(0f, 0f, pw.toFloat(), ph.toFloat(), shader.paint)
         if (s.ringShown > 0f) {
             ring.set((if (s.waveR > 0f) 0.85f else (s.orbE.max() * 0.35f + s.rest * 2.4f).coerceIn(0f, 1f)) * s.dim, battery * s.ringShown)
@@ -156,6 +162,9 @@ class HomeScene(val l: Layout, private val d: Float, private val fonts: Fonts, v
                 drawRect(0f, 0f, numbers.width.toFloat(), numbers.height.toFloat(), numberLight.paint)
             }
         }
+        if (s.debrisE > 0f) c.saved { scale(d, d); s.debris?.draw(this, s.time, s.debrisE * s.dim) }
+        s.burst?.draw(c)
+        for (a in s.arms) a.draw(c)
         if (s.boltE > 0f) c.saved { scale(d, d); for (b in s.bolts) b.draw(this, s.boltE) }
         for (i in spots.indices) orb(c, i, s)
         if (s.embersE > 0f) c.saved { scale(d, d); s.embers?.draw(this, s.embersE) }

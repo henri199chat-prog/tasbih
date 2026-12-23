@@ -23,7 +23,8 @@ android {
     testOptions {
         unitTests.isIncludeAndroidResources = true
         unitTests.all {
-            it.maxHeapSize = "4g"
+            it.maxHeapSize = "3g"
+            if (System.getenv("GALART_DEMO") != null) it.maxParallelForks = 3
             it.systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2")
             it.systemProperty("shots.dir", layout.buildDirectory.dir("shots").get().asFile.path)
         }

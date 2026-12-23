@@ -40,6 +40,8 @@ class Rng(seed: Int) {
 }
 
 object Noise {
+    fun hash(i: Int, s: Int): Float = h(i, s * 131 + 7)
+
     private fun h(i: Int, s: Int): Float {
         var x = i * 374761393 + s * 668265263
         x = (x xor (x ushr 13)) * 1274126177

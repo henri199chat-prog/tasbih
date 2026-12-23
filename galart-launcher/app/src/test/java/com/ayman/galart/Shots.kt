@@ -44,25 +44,25 @@ class Shots {
     }
 
     private val I = Icons.Filled
-    private val home = listOf(
+    internal val home = listOf(
         app("الرسائل", I.ChatBubble), app("المعرض", I.Photo), app("Chrome", I.Language), app("الساعة", I.Schedule),
         app("الإعدادات", I.Settings), colour("الرسم", I.Brush, 0xFF7C6A52.toInt()), app("Maps", I.LocationOn), app("الموسيقى", I.MusicNote),
         app("الهاتف", I.Call), app("البريد", I.Mail), app("المتجر", I.ShoppingBag), app("الكاميرا", I.PhotoCamera),
     )
-    private val all = listOf(
+    internal val all = listOf(
         app("الإعدادات", I.Settings), app("البريد", I.Mail), app("التقويم", I.CalendarMonth), app("الحاسبة", I.Calculate),
         colour("الرسم", I.Brush, 0xFF7C6A52.toInt()), app("الرسائل", I.ChatBubble), app("الساعة", I.Schedule), app("الطقس", I.Cloud),
         app("الكاميرا", I.PhotoCamera), app("المتجر", I.ShoppingBag), app("المعرض", I.Photo), app("الملاحظات", I.EditNote),
         app("الملفات", I.Folder), app("الموسيقى", I.MusicNote), app("الهاتف", I.Call), app("Chrome", I.Language),
     )
 
-    private fun fonts(): Fonts {
+    internal fun fonts(): Fonts {
         val c = RuntimeEnvironment.getApplication()
         fun f(id: Int) = ResourcesCompat.getFont(c, id)!!
         return Fonts(f(R.font.poppins_medium), f(R.font.poppins_bold), android.graphics.Typeface.create(f(R.font.cairo), 600, false))
     }
 
-    private fun shot(name: String, draw: Canvas.() -> Unit) {
+    internal fun shot(name: String, d: Float = this.d, draw: Canvas.() -> Unit) {
         val b = Bitmap.createBitmap((l.w * d).toInt(), (l.h * d).toInt(), Bitmap.Config.ARGB_8888)
         val c = Canvas(b)
         // a software canvas refuses RuntimeShader unless told that this is wanted (tests only; a phone draws on the GPU)

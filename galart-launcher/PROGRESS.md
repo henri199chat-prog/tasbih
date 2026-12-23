@@ -14,6 +14,12 @@ Android launcher (`com.ayman.galart`, minSdk 33, no INTERNET). Original art draw
 - **He chose B** («the one with Asta»): his picture behind everything; its own red burns with the energy (`PictureArt.embers` in the
   light map), black lightning on touch, the drawer as torn black cloth. All five scenes rendered on it; waiting for «موافق» for stage 2.
   Stage 2 needs: pick and place the picture (Photo Picker, drag to put the face between clock and apps); `Eclipse` when there is none.
+- **The power awake (2026-12-23)**: he sent a clip of the anime and wants its effects so the launcher feels alive. `Alive.kt`:
+  `AntiMagic` (thick black arms in a ragged red line, new shape 12 times a second like anime), `Burst` (fire with an eaten black edge under
+  the finger), `Eye` (slit eye that opens at unlock; the clock is its pupil), `Debris`; `ArmorShader.live` moves only what burns in the
+  picture, `black` is the colourless instant before the cut. `Demo.kt` renders a film: `GALART_DEMO=0-248 GALART_PICTURE=... ./shots.sh "Demo*"`
+  (choreography there is what stage 2 drives with real touches). OPEN: life at rest breaks the brief's «zero redraws at rest»; proposed to him:
+  alive for a few seconds after unlock or touch, then it settles to a still picture. Real 120 fps cost not measured (no phone here).
 - `app/src/main/.../art/`: `Plates` (armor), `Cracks` (veins), `Orbs` (spheres, rims, clock ring), `Bolt` (black lightning), `Cloak`,
   `Digits`, `Slash`, `Light` (light maps + AGSL: baked once, a shader multiplies them by ENERGY), `Scene` (Home, Drawer).
 - `./shots.sh` renders the pictures into `app/build/shots` (Robolectric native graphics; must be `sdk = [36]`: the older native
