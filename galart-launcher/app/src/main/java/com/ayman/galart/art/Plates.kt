@@ -117,10 +117,10 @@ object Plates {
             val r = Rng(210 + s)
             val m = l.w / 2
             fun at(x: Float, y: Float) = P(m + s * x, l.ringY + y)
-            val claw = at(118f, -150f)
-            val ends = listOf(at(240f, -150f), at(236f, -66f), at(196f, 34f), at(104f, 66f))
+            val claw = at(104f, -128f)
+            val ends = listOf(at(222f, -150f), at(214f, -58f), at(184f, 26f), at(128f, 84f))
             val web = ArrayList<P>()
-            web.add(at(40f, -60f)); web.add(at(96f, -118f)); web.add(claw)
+            web.add(at(40f, -60f)); web.add(at(80f, -100f)); web.add(claw)
             web.add(ends[0])
             // the skin hangs in torn bows from finger to finger
             for (i in 0 until ends.size - 1) tear(web, ends[i], ends[i + 1], claw, r)
@@ -132,12 +132,12 @@ object Plates {
                 val x = lerp(claw.x, e.x, t) + r.f(-16f, 16f); val y = lerp(claw.y, e.y, t) + r.f(-20f, 20f); val q = r.f(2.5f, 7.5f)
                 p.poly(List(8) { k -> val a = k * 0.785f; P(x + q * r.f(0.6f, 1.7f) * cos(a), y + q * r.f(0.5f, 1.5f) * sin(a)) })
             }
-            c.drawPath(p, fill(0xFF070709.toInt()))
+            c.drawPath(p, fill(Pal.mix(Pal.BG, Pal.PLATE, 0.55f)))
             for (e in ends) {
-                c.drawPath(Path().taper(listOf(claw, P(lerp(claw.x, e.x, 0.5f) + s * 7, lerp(claw.y, e.y, 0.5f) - 5), e), 5.5f, 1f), fill(0xFF000000.toInt()))
-                c.drawPath(Path().taper(listOf(P(claw.x - 1, claw.y - 1), P(lerp(claw.x, e.x, 0.5f) + s * 7 - 1.4f, lerp(claw.y, e.y, 0.5f) - 6.4f), P(e.x - 1, e.y - 1)), 1.6f, 0.3f), fill(Pal.mix(Pal.BG, Pal.EDGE, 0.5f)))
+                c.drawPath(Path().taper(listOf(claw, P(lerp(claw.x, e.x, 0.5f) + s * 7, lerp(claw.y, e.y, 0.5f) - 5), e), 8f, 1.6f), fill(0xFF000000.toInt()))
+                c.drawPath(Path().taper(listOf(P(claw.x - 1, claw.y - 1), P(lerp(claw.x, e.x, 0.5f) + s * 7 - 1.4f, lerp(claw.y, e.y, 0.5f) - 6.4f), P(e.x - 1, e.y - 1)), 3.4f, 0.5f), fill(Pal.mix(Pal.BG, Pal.EDGE, 0.62f)))
             }
-            c.drawPath(Path().taper(listOf(at(44f, -58f), at(92f, -120f), claw, at(126f, -172f)), 9f, 0f), fill(Pal.mix(Pal.BG, Pal.EDGE, 0.24f)))
+            c.drawPath(Path().taper(listOf(at(44f, -58f), at(82f, -106f), claw, at(116f, -166f)), 13f, 0f), fill(Pal.mix(Pal.BG, Pal.EDGE, 0.42f)))
         }
         // pieces of them in the air
         val r = Rng(8)
@@ -159,47 +159,6 @@ object Plates {
             out.add(P(x + (x - k.x) / d * s + r.f(-2.5f, 2.5f), y + (y - k.y) / d * s + r.f(-2f, 2f)))
         }
         out.add(b)
-    }
-
-    /** a ribbed horn along [way], [w] wide at its root */
-    private fun horn(c: Canvas, way: List<P>, w: Float, seed: Int) {
-        val n = 90
-        // through all the points, smoothly
-        fun at(t: Float): P {
-            val q = t * (way.size - 1); val i = q.toInt().coerceAtMost(way.size - 2); val u = q - i
-            val a = way[maxOf(0, i - 1)]; val b = way[i]; val d = way[i + 1]; val e = way[minOf(way.size - 1, i + 2)]
-            fun f(a: Float, b: Float, d: Float, e: Float) = 0.5f * (2 * b + (d - a) * u + (2 * a - 5 * b + 4 * d - e) * u * u + (3 * b - a - 3 * d + e) * u * u * u)
-            return P(f(a.x, b.x, d.x, e.x), f(a.y, b.y, d.y, e.y))
-        }
-        val mid = List(n + 1) { at(it / n.toFloat()) }
-        fun side(i: Int, s: Float, k: Float = 1f): P {
-            val a = mid[maxOf(0, i - 1)]; val b = mid[minOf(n, i + 1)]; val d = max(1e-3f, hypot(b.x - a.x, b.y - a.y))
-            val t = i / n.toFloat()
-            val h = w / 2 * (1 - t * t * 0.55f - t * 0.45f) * s * k
-            return P(mid[i].x - (b.y - a.y) / d * h, mid[i].y + (b.x - a.x) / d * h)
-        }
-        val out = Path().poly(List(n + 1) { side(it, 1f) } + List(n + 1) { side(n - it, -1f) })
-        c.saved { translate(3f, 5f); drawPath(out, fill(0xE0000000.toInt()).apply { maskFilter = BlurMaskFilter(7f, BlurMaskFilter.Blur.NORMAL) }) }
-        c.drawPath(out, fill(0xFF000000.toInt()))
-        val r = Rng(seed)
-        var i = 0
-        while (i < n - 2) {
-            val t = i / n.toFloat()
-            val step = (lerp(6.4f, 3.2f, t) * r.f(0.8f, 1.2f)).toInt().coerceAtLeast(2)
-            val j = minOf(n, i + step)
-            // each rib overlaps the next: its near lip is light, the rest one flat step darker
-            val ax = mid[j].x - mid[i].x; val ay = mid[j].y - mid[i].y; val ad = max(1e-3f, hypot(ax, ay))
-            for (s in floatArrayOf(1f, -1f)) {
-                val nx = -ay / ad * s; val ny = ax / ad * s
-                val k = max(0f, nx * LX + ny * LY)
-                val body = Path().poly(listOf(side(i, s, 0.93f), P(mid[i].x, mid[i].y), P(mid[j].x - ax * 0.12f, mid[j].y - ay * 0.12f), side(maxOf(i, j - 1), s, 1.0f)))
-                c.drawPath(body, fill(Pal.mix(Pal.PLATE, Pal.EDGE, 0.10f + 0.42f * k)))
-                val a0 = side(i, s, 0.95f); val a1 = side(maxOf(i, j - 1), s, 1f)
-                c.drawPath(Path().taper(listOf(a1, P(lerp(a1.x, mid[j].x, 0.5f) - ax * 0.25f, lerp(a1.y, mid[j].y, 0.5f) - ay * 0.25f), P(mid[j].x - ax * 0.2f, mid[j].y - ay * 0.2f)), 1.5f * (1 - t * 0.6f), 0.3f), fill(Pal.mix(Pal.PLATE, Pal.EDGE, 0.3f + 0.7f * k)))
-                c.drawPath(Path().taper(listOf(a0, a1), 1.1f, 1.1f), fill(Pal.mix(Pal.PLATE, Pal.EDGE, 0.12f + 0.75f * k)))
-            }
-            i = j
-        }
     }
 
     /** the whole suit behind Home; the sky and the wings are already there */
@@ -227,9 +186,6 @@ object Plates {
             // the breast is two plates with a seam
             plate(c, turn(listOf(q(1.5f, -6f), q(30f, -26f), q(58f, -20f), q(80f, 14f), q(76f, 52f), q(50f, 84f), q(40f, 112f), q(1.5f, 152f))), 1.0f, 720 + s, engrave = false, bulge = 0.035f)
         }
-        val hy = l.ringY
-        horn(c, listOf(P(m - 52, hy - 88), P(m - 92, hy - 126), P(m - 142, hy - 122), P(m - 168, hy - 74), P(m - 158, hy - 20), P(m - 124, hy + 6)), 46f, 31)
-        horn(c, listOf(P(m + 52, hy - 88), P(m + 92, hy - 126), P(m + 142, hy - 122), P(m + 168, hy - 74), P(m + 158, hy - 20), P(m + 124, hy + 6)), 46f, 37)
         well(c, l)
     }
 
