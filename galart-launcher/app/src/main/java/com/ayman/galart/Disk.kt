@@ -9,7 +9,7 @@ import java.nio.channels.FileChannel
  * Pictures baked once, kept as plain pixels: reading one is a copy, no decoding. One folder per state of the world
  * ([stamp]: screen, version, picture); when the state is another, so is the folder, and the old one goes.
  */
-class Disk(private val root: File, private val stamp: String) {
+class Disk(private val root: File, val stamp: String) {
     private val dir = File(root, stamp)
     private val fresh = ArrayList<Pair<String, Bitmap>>()
 

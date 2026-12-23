@@ -7,23 +7,17 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.Rect
-import android.graphics.Typeface
 import android.net.Uri
-import android.os.BatteryManager
 import android.os.Bundle
 import android.os.PowerManager
 import android.os.SystemClock
 import android.os.UserHandle
-import android.text.format.DateFormat
-import android.view.WindowInsets
-import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.core.content.ContextCompat
-import androidx.core.content.res.ResourcesCompat
 import androidx.lifecycle.lifecycleScope
 import com.ayman.galart.art.*
 import kotlinx.coroutines.Dispatchers
@@ -32,15 +26,10 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 /** Home. Draws nothing itself: it brings the [Stage] what it needs, and tells it what happens to the phone. */
-class HomeActivity : ComponentActivity(), Stage.Host {
+class HomeActivity : ComponentActivity(), Stage.Host, Phone.Events {
     private val app get() = application as App
     private var stage: Stage? = null
     private lateinit var fonts: Fonts
@@ -49,6 +38,7 @@ class HomeActivity : ComponentActivity(), Stage.Host {
     private var known = false
     private var d = 1f
     private var started = false
+    private val phone = Phone(this, this)
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
@@ -64,18 +54,16 @@ class HomeActivity : ComponentActivity(), Stage.Host {
 
     private fun build() {
         d = resources.displayMetrics.density
-        val m = getSystemService(WindowManager::class.java).currentWindowMetrics
-        val bars = m.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
-        val l = Layout(m.bounds.width() / d, m.bounds.height() / d, (bars.top / d).coerceIn(24f, 60f), (bars.bottom / d).coerceIn(12f, 60f))
-        fun f(id: Int) = ResourcesCompat.getFont(this, id)!!
-        fonts = Fonts(f(R.font.poppins_medium), f(R.font.poppins_bold), Typeface.create(f(R.font.cairo), 600, false))
-        digits = Digits(fonts.latinBold, 68f)
+        val l = World.layout(this)
+        fonts = World.fonts(this)
+        digits = World.digits(fonts)
         val s = Stage(this, l, d, fonts, this)
         stage = s
         setContentView(s)
         wakePending = true
         app.apps.changed = ::packages
         app.apps.listen(true)
+        Watcher.wakeUp(this)
         registerReceiver(screen, IntentFilter(Intent.ACTION_SCREEN_OFF).apply { addAction(Intent.ACTION_USER_PRESENT) }, Context.RECEIVER_NOT_EXPORTED)
         lifecycleScope.launch {
             // first what he sees first: the picture, the clock and his twelve apps; everything else after that
@@ -101,28 +89,19 @@ class HomeActivity : ComponentActivity(), Stage.Host {
     }
 
     private var disk: Disk? = null
-    private val baking = Mutex()
 
-    private fun disk(l: Layout, s: Settings): Disk {
-        val v = packageManager.getPackageInfo(packageName, 0).longVersionCode
-        val stamp = listOf(v, l.w, l.h, l.top, l.bottom, d, s.picture, s.zoom, s.cx, s.cy).joinToString("_").replace('.', '-')
-        return Disk(java.io.File(cacheDir, "baked"), stamp).also { disk = it }
-    }
-
-    private suspend fun scene(l: Layout, s: Settings): HomeScene = baking.withLock {
-        val a = HomeArt.make(l, d, {
-            val most = 2 * maxOf(l.w * d, l.h * d).toInt()
-            (if (s.picture > 0) Prefs.open(Prefs.file(this), most) else null)?.let { Backdrop.Picture(it, Place(s.zoom, s.cx, s.cy)) } ?: Backdrop.Eclipse
-        }, disk(l, s)::keep)
-        HomeScene(l, d, fonts, HomeArt(Disk.up(a.base), Disk.up(a.light), Disk.up(a.body), a.rims.map(Disk::up), Disk.up(a.ring)))
+    private suspend fun scene(l: Layout, s: Settings): HomeScene {
+        val (a, k) = World.art(this, l, d, s)
+        disk = k
+        return HomeScene(l, d, fonts, a)
     }
 
     private suspend fun drawer(l: Layout) {
         val s = stage ?: return
         val plan = DrawerPlan(l, set.columns)
         val v = withContext(Dispatchers.Default) {
-            baking.withLock {
-                val k = disk ?: disk(l, set)
+            run {
+                val k = disk ?: World.art(this@HomeActivity, l, d, set).second
                 val a = DrawerArt.make(l, d, plan.r, k::keep)
                 val up = DrawerArt(Disk.up(a.far), Disk.up(a.glow), Disk.up(a.cloth), Disk.up(a.hem), a.orbs.map(Disk::up), a.rims.map(Disk::up), Disk.up(a.plate))
                 Triple(DrawerScene(l, d, fonts, plan, up, "ما لقيتش تطبيق بهذا الاسم"), OrbMenu.plates(d).map(Disk::up), k)
@@ -206,41 +185,21 @@ class HomeActivity : ComponentActivity(), Stage.Host {
         }
     }
 
-    private val phone = object : BroadcastReceiver() {
-        override fun onReceive(c: Context, i: Intent) {
-            when (i.action) {
-                Intent.ACTION_BATTERY_CHANGED -> battery(i)
-                Intent.ACTION_POWER_CONNECTED -> { stage?.power?.charge(true); stage?.run() }
-                Intent.ACTION_POWER_DISCONNECTED -> { stage?.power?.charge(false); stage?.run() }
-                PowerManager.ACTION_POWER_SAVE_MODE_CHANGED -> obey()
-                else -> minute()
-            }
-        }
-    }
-
-    private fun battery(i: Intent) {
-        val n = i.getIntExtra(BatteryManager.EXTRA_LEVEL, -1); val of = i.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
-        if (n < 0 || of <= 0) return
-        val v = n / of.toFloat()
-        val low = v < 0.15f && i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) == 0
+    override fun battery(v: Float, low: Boolean) {
         val s = stage ?: return
         if (v == battery && low == s.power.low && s.ready) return
         battery = v; s.power.low = low
         s.change { this.battery = v }
     }
 
-    private fun face(): Face { val (h, m) = clock(); return Face.make(stage!!.l, d, digits, h, m) }
+    override fun cable(on: Boolean, now: Boolean) { val s = stage ?: return; if (now) s.power.charge(on) else s.power.plugged(on); s.run() }
+    override fun saving() = obey()
 
-    private fun clock(): Pair<String, String> {
-        val t = java.util.Calendar.getInstance()
-        val h = t.get(java.util.Calendar.HOUR_OF_DAY).let { if (DateFormat.is24HourFormat(this)) it else (it + 11) % 12 + 1 }
-        return "%02d".format(Locale.ROOT, h) to "%02d".format(Locale.ROOT, t.get(java.util.Calendar.MINUTE))
-    }
+    private fun face(): Face { val (h, m) = World.clock(this); return Face.make(stage!!.l, d, digits, h, m) }
+    private fun date() = World.date()
 
-    private fun date() = SimpleDateFormat("EEEE d MMMM", Locale.Builder().setLanguage("ar").setRegion("TN").setExtension('u', "nu-latn").build()).format(Date())
-
-    private fun minute() {
-        val now = clock().toString()
+    override fun minute() {
+        val now = World.clock(this).toString()
         if (now == lastMinute || stage?.ready != true) return
         lastMinute = now
         lifecycleScope.launch {
@@ -254,7 +213,7 @@ class HomeActivity : ComponentActivity(), Stage.Host {
     /** full, reduced or off: as he chose, and never more than the phone allows now */
     private fun obey() {
         val s = stage ?: return
-        s.power.level = if (stopped(this, set)) Power.Level.OFF else set.effects
+        s.power.level = World.level(this, set)
         s.haptics = set.haptics
         s.run()
     }
@@ -273,19 +232,13 @@ class HomeActivity : ComponentActivity(), Stage.Host {
         super.onStart()
         val s = stage ?: return
         started = true
-        val sticky = registerReceiver(phone, IntentFilter(Intent.ACTION_BATTERY_CHANGED).apply {
-            addAction(Intent.ACTION_POWER_CONNECTED); addAction(Intent.ACTION_POWER_DISCONNECTED); addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
-            addAction(Intent.ACTION_TIME_TICK); addAction(Intent.ACTION_TIME_CHANGED); addAction(Intent.ACTION_TIMEZONE_CHANGED); addAction(Intent.ACTION_DATE_CHANGED)
-        }, Context.RECEIVER_NOT_EXPORTED)
-        // already on the charger when Home comes back: no wave, only the pulse
-        s.power.plugged((sticky?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0) != 0)
-        sticky?.let { battery(it) }
+        phone.start()
         if (known) obey()
         minute()
         if (s.ready) { if (wakePending) woken() else s.power.poke(2.5f); s.run() }
     }
 
-    override fun onWindowFocusChanged(on: Boolean) { 
+    override fun onWindowFocusChanged(on: Boolean) {
         super.onWindowFocusChanged(on)
         if (!on || !started) return
         woken()
@@ -297,7 +250,7 @@ class HomeActivity : ComponentActivity(), Stage.Host {
         super.onStop()
         if (!started) return
         started = false
-        unregisterReceiver(phone)
+        phone.stop()
         stage?.home(slow = false)
     }
 
@@ -347,13 +300,6 @@ class HomeActivity : ComponentActivity(), Stage.Host {
             runCatching { startActivity(Intent(Intent.ACTION_DELETE, Uri.fromParts("package", a.cn.packageName, null)).putExtra(Intent.EXTRA_USER, a.user)) }.onFailure { say("ما نجمتش نحذفو") }
         })
         return v
-    }
-
-    companion object {
-        /** the phone wants no motion now. (Saving power may switch animations off by itself, so then only his choice counts.) */
-        fun stopped(c: Context, s: Settings): Boolean =
-            if (c.getSystemService(PowerManager::class.java).isPowerSaveMode) !s.always
-            else android.provider.Settings.Global.getFloat(c.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
     }
 
     private fun keep(f: (List<String>) -> List<String>) { lifecycleScope.launch { app.prefs.slots(f) } }

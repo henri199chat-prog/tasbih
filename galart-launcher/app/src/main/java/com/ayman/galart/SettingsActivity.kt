@@ -1,8 +1,11 @@
 package com.ayman.galart
 
+import android.app.WallpaperManager
 import android.app.role.RoleManager
+import android.content.ComponentName
 import android.content.Intent
 import android.graphics.Bitmap
+import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -134,6 +137,7 @@ class SettingsActivity : ComponentActivity() {
                     Press("نحّي الصورة (الشمس السوداء)") { lifecycleScope.launch { app.prefs.noPicture() } }
                 }
             }
+            Lock(s, app)
             Block { Say("التأثيرات", 17, FontWeight.Bold)
                 Choose(listOf("كاملة" to Power.Level.FULL, "خفيفة" to Power.Level.REDUCED, "مطفية" to Power.Level.OFF), s.effects) { lifecycleScope.launch { app.prefs.effects(it) } }
                 Say(when (s.effects) { Power.Level.FULL -> "حيّة كي تحل التليفون وكي تلمس، ومن بعد تهدى وحدها."; Power.Level.REDUCED -> "ضوء كي تلمس فقط، بلا نار تتحرّك ولا برق."; Power.Level.OFF -> "بلا حتى حركة." }, 13, dim = true)
@@ -149,6 +153,46 @@ class SettingsActivity : ComponentActivity() {
             Say("النسخة ${packageManager.getPackageInfo(packageName, 0).versionName} · بلا إنترنت، بلا إعلانات", 12, dim = true)
         }
     }
+
+    /** the two layers of the lock screen: the wallpaper under the phone's own, and our whole screen over it */
+    @Composable
+    private fun Lock(s: Settings, app: App) {
+        val hears = now { Watcher.allowed(this) }
+        val over = now { android.provider.Settings.canDrawOverlays(this) }
+        val mine = Uri.fromParts("package", packageName, null)
+        Block(if (s.lock && !(hears && over)) Red else Edge) {
+            Say("شاشة القفل", 17, FontWeight.Bold)
+            Say("شاشة GalArt الكاملة فوق قفل التليفون: الساعة، الموسيقى والإشعارات بنفس الشكل. القفل يبقى متاع Samsung: تسحب لفوق وتحط البصمة ولا الكود.", 13, dim = true)
+            Press(if (s.lock) "طفّيها" else "شعّلها", main = !s.lock) { lifecycleScope.launch { app.prefs.lock(!s.lock) } }
+            if (s.lock) {
+                if (!hears || !over) Say("ناقصين إذنين باش تخدم:", 14, FontWeight.Bold)
+                if (!hears) {
+                    Press("1. اسمح بقراءة الإشعارات والموسيقى", main = true) {
+                        go(Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS).putExtra(android.provider.Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, Watcher.name(this@SettingsActivity).flattenToString()), Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                    }
+                }
+                if (!over) Press("2. اسمح بالظهور فوق التطبيقات", main = true) { go(Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, mine), Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION)) }
+                if (!hears || !over) {
+                    Say("كان التليفون قال «إعداد مقيّد» وما خلّاكش: حل معلومات التطبيق، اضغط على ⋮ الفوق، واختار «السماح بالإعدادات المقيّدة»، ومن بعد عاود.", 13, dim = true)
+                    Press("حل معلومات التطبيق") { go(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, mine)) }
+                }
+                Press("جرّبها توّا") { startActivity(LockActivity.intent(this@SettingsActivity, trial = true)) }
+            }
+        }
+        if (s.lock) {
+            Switch("ورّي كلام الإشعارات", s.texts) { lifecycleScope.launch { app.prefs.texts(it) } }
+            Say(if (s.texts) "أي واحد يشوف التليفون مقفول ينجم يقرا الإشعارات." else "توّا يبان كان اسم التطبيق، والكلام مخفي حتى تحل التليفون.", 13, dim = true)
+        }
+        Block { Say("خلفية حيّة", 17, FontWeight.Bold)
+            Say("صورتك والنار تتحرّك كي تشعل الشاشة، تحت ساعة Samsung. تبدّل الخلفية الحالية. كان One UI ما عرضش «شاشة القفل»، تخدم كان على الشاشة الرئيسية.", 13, dim = true)
+            Press("حطّ الخلفية الحيّة") {
+                go(Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, ComponentName(this@SettingsActivity, WallService::class.java)), Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER))
+            }
+        }
+    }
+
+    /** the first of these pages that this phone has */
+    private fun go(vararg i: Intent) { if (i.none { runCatching { startActivity(it) }.isSuccess }) say("ما لقيتش الصفحة هذي في تليفونك") }
 
     /** asked again every time the screen comes back: he may have changed it outside */
     @Composable

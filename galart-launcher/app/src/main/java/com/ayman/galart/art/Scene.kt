@@ -53,7 +53,10 @@ class HomeArt(val base: Bitmap, val light: Bitmap, val body: Bitmap, val rims: L
             )
         }
 
-        private fun base(l: Layout, d: Float, back: Backdrop): Bitmap {
+        /** the world alone, for a wallpaper: other words and another clock lie on it */
+        fun bare(l: Layout, d: Float, back: () -> Backdrop, keep: (String, () -> Bitmap) -> Bitmap): Pair<Bitmap, Bitmap> { val b by lazy(back); return keep("wall") { base(l, d, b, true) } to keep("fire") { light(l, d, b, true) } }
+
+        private fun base(l: Layout, d: Float, back: Backdrop, bare: Boolean = false): Bitmap {
             val pw = (l.w * d).toInt(); val ph = (l.h * d).toInt()
             val out = Bitmap.createBitmap(pw, ph, Bitmap.Config.ARGB_8888)
             Canvas(out).apply {
@@ -67,15 +70,16 @@ class HomeArt(val base: Bitmap, val light: Bitmap, val body: Bitmap, val rims: L
                         Plates.dock(this, l)
                     }
                     is Backdrop.Eclipse -> EclipseArt.paint(this, l, EclipseArt.smoke(l, pw, ph))
-                    is Backdrop.Picture -> PictureArt.paint(this, l, back)
+                    is Backdrop.Picture -> PictureArt.paint(this, l, back, bare)
                 }
+                if (bare) return@apply
                 if (back is Backdrop.Armor) burn(this, band) else drawPath(band, fill(Pal.mix(0xFF000000.toInt(), Pal.DARK_RED, 0.3f)))
                 if (back is Backdrop.Armor) for (q in l.quiet) Plates.name(this, q.left, q.top, q.width(), q.height())
             }
             return out
         }
 
-        private fun light(l: Layout, d: Float, back: Backdrop): Bitmap {
+        private fun light(l: Layout, d: Float, back: Backdrop, bare: Boolean = false): Bitmap {
             val pw = (l.w * d).toInt(); val ph = (l.h * d).toInt()
             val white = fill(0xFFFFFFFF.toInt())
             val band = Marks.dock(l)
@@ -84,13 +88,13 @@ class HomeArt(val base: Bitmap, val light: Bitmap, val body: Bitmap, val rims: L
                 is Backdrop.Eclipse -> EclipseArt.sky(l, pw, ph)
                 is Backdrop.Picture -> null
             }
-            return LightMap.bake(pw, ph, d, l.quiet + RectF(l.w / 2 - 80, l.ringY - 34, l.w / 2 + 80, l.ringY + 34), near = 0.75f, wide = 0.6f, sky = sky, embers = (back as? Backdrop.Picture)?.let { PictureArt.embers(l, it, pw, ph) }) {
+            return LightMap.bake(pw, ph, d, if (bare) emptyList() else l.quiet + RectF(l.w / 2 - 80, l.ringY - 34, l.w / 2 + 80, l.ringY + 34), near = 0.75f, wide = 0.6f, sky = sky, embers = (back as? Backdrop.Picture)?.let { PictureArt.embers(l, it, pw, ph, bare) }) {
                 if (back is Backdrop.Armor) {
                     drawPath(Marks.home(l), white); drawPath(Cracks.path(Cracks.home(l)), white)
                     // the dock lies over what is under it, and has its own band
                     drawRect(10f, l.dockTop + 2, l.w - 10, l.dockBottom, Paint().apply { blendMode = android.graphics.BlendMode.CLEAR })
                 } else if (back is Backdrop.Eclipse) EclipseArt.light(this, l, white)
-                drawPath(band, white)
+                if (!bare) drawPath(band, white)
             }
         }
 

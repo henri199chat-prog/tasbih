@@ -28,6 +28,8 @@ data class Settings(
     val haptics: Boolean = true,
     /** the effects go on although the phone saves power: only if he says so */
     val always: Boolean = false,
+    /** our own screen over the phone's lock, and whether notifications show their words there */
+    val lock: Boolean = false, val texts: Boolean = false,
     /** when his picture was chosen; 0 = none, the black sun is there instead */
     val picture: Long = 0,
     val zoom: Float = 1f, val cx: Float = 0.5f, val cy: Float = 0.5f,
@@ -38,14 +40,14 @@ private val Context.store: DataStore<Preferences> by preferencesDataStore("setti
 class Prefs(private val c: Context) {
     private object K {
         val slots = stringPreferencesKey("slots"); val columns = intPreferencesKey("columns"); val mono = booleanPreferencesKey("mono")
-        val effects = stringPreferencesKey("effects"); val haptics = booleanPreferencesKey("haptics"); val picture = longPreferencesKey("picture"); val always = booleanPreferencesKey("always")
+        val effects = stringPreferencesKey("effects"); val haptics = booleanPreferencesKey("haptics"); val picture = longPreferencesKey("picture"); val always = booleanPreferencesKey("always"); val lock = booleanPreferencesKey("lock"); val texts = booleanPreferencesKey("texts")
         val zoom = floatPreferencesKey("zoom"); val cx = floatPreferencesKey("cx"); val cy = floatPreferencesKey("cy")
     }
 
     val flow: Flow<Settings> = c.store.data.map { p ->
         Settings(
             p[K.slots]?.let { Slots.parse(it) }, (p[K.columns] ?: 4).coerceIn(4, 5), p[K.mono] ?: true,
-            Power.Level.entries.firstOrNull { it.name == p[K.effects] } ?: Power.Level.FULL, p[K.haptics] ?: true, p[K.always] ?: false,
+            Power.Level.entries.firstOrNull { it.name == p[K.effects] } ?: Power.Level.FULL, p[K.haptics] ?: true, p[K.always] ?: false, p[K.lock] ?: false, p[K.texts] ?: false,
             p[K.picture] ?: 0, p[K.zoom] ?: 1f, p[K.cx] ?: 0.5f, p[K.cy] ?: 0.5f,
         )
     }.distinctUntilChanged()
@@ -55,6 +57,8 @@ class Prefs(private val c: Context) {
     suspend fun mono(on: Boolean) { c.store.edit { it[K.mono] = on } }
     suspend fun effects(l: Power.Level) { c.store.edit { it[K.effects] = l.name } }
     suspend fun haptics(on: Boolean) { c.store.edit { it[K.haptics] = on } }
+    suspend fun lock(on: Boolean) { c.store.edit { it[K.lock] = on } }
+    suspend fun texts(on: Boolean) { c.store.edit { it[K.texts] = on } }
     suspend fun always(on: Boolean) { c.store.edit { it[K.always] = on } }
 
     /**

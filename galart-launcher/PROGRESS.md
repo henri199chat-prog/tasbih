@@ -18,7 +18,22 @@ Android launcher (`com.ayman.galart`, minSdk 33, no INTERNET). Original art draw
   His chosen picture is in his own build from the start (`Prefs.gift`): `/home/user/galart-private/start.webp`, outside this public repo;
   a build without that folder starts with the black sun. The settings app is found by name (Secure Folder took its place before).
   A launcher cannot change the lock screen: proposed to him, waiting for his answer (live wallpaper of ours, or a still picture).
-- Next: his feedback on 0.2.1, then stage 3 (H, My Art: one page left of Home).
+- **0.3.0 (4), 2026-12-23: the lock screen** (he: effects work now; wants a living lock wallpaper, music and notifications there in our look).
+  Samsung draws its own music and notifications over any wallpaper and nobody can restyle them, so there are two layers, each his choice:
+  - `WallService` (`WallScene`, `HomeArt.bare`): his picture and the living fire, no clock, no dock; alive when the screen comes on or is
+    touched, then no frame. Set from Settings; One UI may offer it for Home only.
+  - `LockActivity` + `LockView` + `art/Lock.kt`: our whole screen over the keyguard (showWhenLocked). It unlocks nothing: swipe up or a tap
+    on a notification calls `requestDismissKeyguard`. Music on the dock, notifications as plates (tap opens, sideways dismisses).
+    Back, a crash loop (`Guard`), or the switch off = Samsung's own lock. Off by default (`Settings.lock`); words hidden until `Settings.texts`.
+  - `Watcher` (NotificationListenerService): hears notifications and media sessions, keeps them in memory only, starts `LockActivity` at SCREEN_OFF
+    (needs notification access + display over other apps; sideloaded: «Allow restricted settings» first).
+  - `World` (art held once, clock, date, rules) and `Phone` (battery, cable, minute, saving) are shared by Home and the lock.
+  - Found in review and fixed: a notification that changes all the time (a download) kept all others from being read; words could stay hidden
+    or follow another notification's ranking when the phone gave none; a dismissed plate flashed back for a moment; the lock prepared pictures
+    with a dark screen; the hint ran over the dock while the screen is pulled up; plate count 4 covered Asta's face (now 3, 2 with music).
+  - Tests: `LockTest` (fingers), `LockScreenTest` (activity, keyguard, wallpaper), `WatcherTest` (the real service). 40 in all.
+  - Not measured: whether One UI takes the wallpaper on the lock, the fingerprint while our screen is up, battery, screen timeout over the lock.
+- Next: his feedback on 0.3.0, then stage 3 (H, My Art: one page left of Home).
 - **Stage 1 (2026-12-23), look only: waiting for Ayman's approval of the pictures.** No launcher behaviour yet, no APK, no signing key.
 - **Stage 1, second look (2026-12-23)**: Ayman sent 8 pictures: it must recall Asta's devil form (Black Clover) at first sight, his
   favourite character. What carries it, all original shapes: open torn wings beside the clock (he did not like horns: never again), the battery ring as a band of thorns, broad

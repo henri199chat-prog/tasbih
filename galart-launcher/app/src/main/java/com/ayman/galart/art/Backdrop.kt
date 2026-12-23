@@ -113,7 +113,11 @@ object PictureArt {
     private fun shade(y0: Float, y1: Float, a: Float, b: Float) = Paint().apply { shader = LinearGradient(0f, y0, 0f, y1, Pal.alpha(0xFF030303.toInt(), a), Pal.alpha(0xFF030303.toInt(), b), Shader.TileMode.CLAMP) }
 
     /** what keeps words and icons readable on any picture */
-    private fun veil(c: Canvas, l: Layout) {
+    private fun veil(c: Canvas, l: Layout, bare: Boolean) {
+        if (bare) {
+            c.drawRect(0f, 0f, l.w, l.h, shade(0f, l.h * 0.36f, 0.62f, 0f)); c.drawRect(0f, 0f, l.w, l.h, shade(l.h * 0.6f, l.h, 0f, 0.7f))
+            return
+        }
         c.drawRect(0f, 0f, l.w, l.h, shade(l.favY(0) - 50, l.favY(0) + 56, 0f, 0.80f))
         c.drawRect(0f, 0f, l.w, l.h, shade(0f, l.ringY, 0.55f, 0f))
         val soft = fill(0xE6000000.toInt()).apply { maskFilter = android.graphics.BlurMaskFilter(16f, android.graphics.BlurMaskFilter.Blur.NORMAL) }
@@ -124,17 +128,17 @@ object PictureArt {
         c.drawRoundRect(RectF(l.w / 2 - 66, y - 9, l.w / 2 + 66, y + 9), 9f, 9f, fill(0xC8000000.toInt()).apply { maskFilter = android.graphics.BlurMaskFilter(9f, android.graphics.BlurMaskFilter.Blur.NORMAL) })
     }
 
-    fun paint(c: Canvas, l: Layout, p: Backdrop.Picture) {
+    fun paint(c: Canvas, l: Layout, p: Backdrop.Picture, bare: Boolean = false) {
         c.drawBitmap(p.image, null, place(l, p), Paint(Paint.FILTER_BITMAP_FLAG))
-        c.drawColor(0x66000000)
-        veil(c, l)
+        c.drawColor(if (bare) 0x4D000000 else 0x66000000)
+        veil(c, l, bare)
     }
 
     /** the red of the picture itself is what burns when the energy comes: alpha = how much */
-    fun embers(l: Layout, p: Backdrop.Picture, pw: Int, ph: Int): Bitmap {
+    fun embers(l: Layout, p: Backdrop.Picture, pw: Int, ph: Int, bare: Boolean = false): Bitmap {
         val w = pw / 4; val h = ph / 4
         val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        Canvas(out).apply { scale(w / l.w, h / l.h); drawBitmap(p.image, null, place(l, p), Paint(Paint.FILTER_BITMAP_FLAG)); veil(this, l) }
+        Canvas(out).apply { scale(w / l.w, h / l.h); drawBitmap(p.image, null, place(l, p), Paint(Paint.FILTER_BITMAP_FLAG)); veil(this, l, bare) }
         val px = IntArray(w * h)
         out.getPixels(px, 0, w, 0, 0, w, h)
         for (i in px.indices) {
