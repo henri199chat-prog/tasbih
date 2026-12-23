@@ -32,7 +32,7 @@ class HomeState {
     val orbIn = FloatArray(12) { 1f }
 }
 
-class HomeScene(val l: Layout, private val d: Float, private val fonts: Fonts, val apps: List<AppArt>, clock: String, date: String, private val battery: Float) {
+class HomeScene(val l: Layout, private val d: Float, private val fonts: Fonts, val apps: List<AppArt>, clock: String, date: String, private val battery: Float, back: Backdrop = Backdrop.Armor) {
     private val pw = (l.w * d).toInt()
     private val ph = (l.h * d).toInt()
     private val words = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Pal.TEXT; textAlign = Paint.Align.CENTER }
@@ -55,30 +55,41 @@ class HomeScene(val l: Layout, private val d: Float, private val fonts: Fonts, v
         quiet.add(dateBox)
         quiet.add(RectF(l.w / 2 - 80, l.ringY - 34, l.w / 2 + 80, l.ringY + 34))
 
+        val armor = back is Backdrop.Armor
         val marks = Marks.home(l)
-        val sky = Bitmap.createBitmap(pw, ph, Bitmap.Config.ARGB_8888)
-        Canvas(sky).apply { scale(d, d); Plates.wings(this, l); Plates.armor(this, l) }
+        val band = Marks.dock(l)
+        val sky = if (armor) Bitmap.createBitmap(pw, ph, Bitmap.Config.ARGB_8888).also { Canvas(it).apply { scale(d, d); Plates.wings(this, l); Plates.armor(this, l) } }
+        else if (back is Backdrop.Eclipse) EclipseArt.sky(l, pw, ph) else null
         val base = Bitmap.createBitmap(pw, ph, Bitmap.Config.ARGB_8888)
         Canvas(base).apply {
             scale(d, d)
-            drawColor(Pal.mix(Pal.BG, Pal.DARK_RED, 0.07f))
-            save(); scale(1 / d, 1 / d); drawBitmap(sky, 0f, 0f, null); restore()
-            burn(this, marks)
-            groove(this, veins)
-            Plates.dock(this, l)
-            burn(this, Marks.dock(l))
-            for (i in 0 until 8) Plates.name(this, quiet[i].left, quiet[i].top, quiet[i].width(), quiet[i].height())
-            Plates.name(this, dateBox.left, dateBox.top, dateBox.width(), dateBox.height())
+            when (back) {
+                is Backdrop.Armor -> {
+                    drawColor(Pal.mix(Pal.BG, Pal.DARK_RED, 0.07f))
+                    save(); scale(1 / d, 1 / d); drawBitmap(sky!!, 0f, 0f, null); restore()
+                    burn(this, marks)
+                    groove(this, veins)
+                    Plates.dock(this, l)
+                }
+                is Backdrop.Eclipse -> EclipseArt.paint(this, l, EclipseArt.smoke(l, pw, ph))
+                is Backdrop.Picture -> PictureArt.paint(this, l, back.image)
+            }
+            burn(this, band)
+            if (armor) {
+                for (i in 0 until 8) Plates.name(this, quiet[i].left, quiet[i].top, quiet[i].width(), quiet[i].height())
+                Plates.name(this, dateBox.left, dateBox.top, dateBox.width(), dateBox.height())
+            }
             l.favorites.forEachIndexed { i, p -> word(this, apps[i].name, p.x, p.y + l.labelDrop, 84f) }
             word(this, date, l.w / 2, l.ringY + l.ringR + 36f, 200f, 13f)
         }
         val white = fill(0xFFFFFFFF.toInt())
         val light = LightMap.bake(pw, ph, d, quiet, near = 0.75f, wide = 0.6f, sky = sky) {
-            drawPath(marks, white); drawPath(Cracks.path(veins), white)
-            // the dock lies over what is under it, and has its own band
-            val cut = Paint().apply { blendMode = android.graphics.BlendMode.CLEAR }
-            drawRect(10f, l.dockTop + 2, l.w - 10, l.dockBottom, cut)
-            drawPath(Marks.dock(l), white)
+            if (armor) {
+                drawPath(marks, white); drawPath(Cracks.path(veins), white)
+                // the dock lies over what is under it, and has its own band
+                drawRect(10f, l.dockTop + 2, l.w - 10, l.dockBottom, Paint().apply { blendMode = android.graphics.BlendMode.CLEAR })
+            } else if (back is Backdrop.Eclipse) EclipseArt.light(this, l, white)
+            drawPath(band, white)
         }
         shader = ArmorShader(base, light)
         icons = apps.map { iconBitmap(it, d) }

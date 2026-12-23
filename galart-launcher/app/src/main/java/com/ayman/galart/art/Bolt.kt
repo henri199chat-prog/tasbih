@@ -80,6 +80,9 @@ class Bolt(a: P, b: P, seed: Int, private val w: Float = 4.2f) {
         return Path().poly(l + r)
     }
 
+    /** its shape alone, to be baked: the heart in [heart], the line that holds it in [edge] */
+    fun stamp(c: Canvas, heart: android.graphics.Paint, edge: android.graphics.Paint) { c.drawPath(hot, edge); c.drawPath(core, heart) }
+
     fun draw(c: Canvas, e: Float) {
         HAZE.alpha = (210 * e).toInt().coerceIn(0, 255)
         RED.alpha = (255 * e).toInt().coerceIn(0, 255)

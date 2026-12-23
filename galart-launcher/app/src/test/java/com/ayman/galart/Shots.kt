@@ -74,6 +74,22 @@ class Shots {
         f.outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
+    /** other ways Home could look, for him to choose from; [GALART_PICTURE] is a picture of his own, never in the repo */
+    @Test fun looks() {
+        val f = fonts()
+        fun awake(): HomeState { val fx = l.w * 0.5f; val fy = l.favY(0) + 40; return HomeState().apply {
+            touchX = fx; touchY = l.ringY + 60; touchR = 420f; touchE = 0.55f
+            for (i in 0 until 12) { val p = (l.favorites + l.dock)[i]; orbE[i] = 0.1f + 0.6f * (1 - smooth(50f, 230f, kotlin.math.hypot(p.x - fx, p.y - fy))) }
+            embers = Embers(40, l.w / 2, l.ringY + 70, 180f, 190f, 4); embersE = 0.8f
+        } }
+        val e = HomeScene(l, d, f, home, "21:47", "الأربعاء 23 ديسمبر", 0.72f, Backdrop.Eclipse)
+        shot("A1-eclipse") { e.draw(this, HomeState()) }
+        shot("A2-eclipse-awake") { e.draw(this, awake()) }
+        val pic = System.getenv("GALART_PICTURE") ?: return
+        val b = HomeScene(l, d, f, home, "21:47", "الأربعاء 23 ديسمبر", 0.72f, Backdrop.Picture(android.graphics.BitmapFactory.decodeFile(pic)))
+        shot("B1-picture") { b.draw(this, HomeState()) }
+    }
+
     @Test fun all() {
         val f = fonts()
         val scene = HomeScene(l, d, f, home, "21:47", "الأربعاء 23 ديسمبر", 0.72f)

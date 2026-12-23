@@ -1,0 +1,109 @@
+package com.ayman.galart.art
+
+import android.graphics.Bitmap
+import android.graphics.BlendMode
+import android.graphics.Canvas
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
+import android.graphics.Shader
+import kotlin.math.exp
+import kotlin.math.hypot
+import kotlin.math.max
+
+/** What Home stands on. [paint] draws it without light (dp); [light] adds, in white, where light can be. */
+sealed interface Backdrop {
+    /** the suit of armor, close up */
+    data object Armor : Backdrop
+    /** a black sun in a red sky, and under it the torn cloak the apps lie on */
+    data object Eclipse : Backdrop
+    /** a picture of his own, darkened where words and icons are */
+    class Picture(val image: Bitmap) : Backdrop
+}
+
+object EclipseArt {
+    private fun hem(l: Layout) = l.favY(0) - 62f
+
+    /** how much smoke burns at a place: a storm round the black sun, nothing on the cloth below */
+    private fun storm(l: Layout, x: Float, y: Float): Float {
+        val d = hypot(x - l.w / 2, (y - l.ringY) * 0.86f)
+        val fall = exp(-max(0f, d - l.ringR) / 135f)
+        val a = Noise.cloud(x / 120f, y / 120f, 3)
+        val c = Noise.cloud(x / 62f + a * 2.6f, y / 84f - a * 2.2f, 9)
+        val wisp = smooth(0.27f, 0.68f, c)
+        return (fall * (0.13f + 1.0f * wisp * wisp) + 0.16f * wisp * wisp * smooth(l.h * 0.6f, 0f, y)).coerceIn(0f, 1f)
+    }
+
+    fun smoke(l: Layout, pw: Int, ph: Int): Bitmap {
+        val w = pw / 4; val h = ph / 4
+        val px = IntArray(w * h)
+        for (y in 0 until h) for (x in 0 until w) {
+            val i = storm(l, x * l.w / w, y * l.h / h)
+            val v = i * 0.62f
+            px[y * w + x] = if (v < 0.5f) Pal.mix(0xFF030203.toInt(), Pal.DARK_RED, v / 0.5f * 0.9f) else Pal.mix(Pal.DARK_RED, Pal.CRIMSON, (v - 0.5f) * 0.9f)
+        }
+        return Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888)
+    }
+
+    /** opaque where the smoke may not light up (see [LightMap.bake]) */
+    fun sky(l: Layout, pw: Int, ph: Int): Bitmap {
+        val w = pw / 4; val h = ph / 4
+        val px = IntArray(w * h) { ((1 - storm(l, (it % w) * l.w / w, (it / w) * l.h / h)) * 255).toInt() shl 24 }
+        val b = Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888).copy(Bitmap.Config.ARGB_8888, true)
+        // the black sun and the cloth stand before it
+        Canvas(b).apply {
+            scale(w / l.w, h / l.h)
+            val black = fill(0xFF000000.toInt())
+            drawCircle(l.w / 2, l.ringY, l.ringR + 15, black)
+            translate(0f, hem(l)); Cloak(l.w, l.h, bare = true).draw(this, 0f)
+        }
+        return b
+    }
+
+    /** lightning that is always there: black on red, out of the sun and off the screen */
+    private fun bolts(l: Layout): List<Bolt> {
+        val m = l.w / 2; val y = l.ringY; val r = l.ringR + 8
+        return listOf(
+            Bolt(P(m - r * 0.86f, y - r * 0.5f), P(-14f, y - 128), 21, 5.2f), Bolt(P(m + r * 0.8f, y - r * 0.6f), P(l.w + 14, y - 96), 52, 4.2f),
+            Bolt(P(m + r * 0.78f, y + r * 0.62f), P(l.w + 10, hem(l) - 20), 33, 5.6f), Bolt(P(m - r * 0.7f, y + r * 0.72f), P(-10f, hem(l) - 34), 64, 4f),
+        )
+    }
+
+    /** small black suns thrown off by the big one */
+    private fun moons(l: Layout) = listOf(Triple(38f, l.ringY - 62, 8f), Triple(l.w - 30, l.ringY + 46, 10f), Triple(l.w - 66, l.ringY - 148, 5f), Triple(62f, l.ringY + 132, 6f))
+
+    fun paint(c: Canvas, l: Layout, smoke: Bitmap) {
+        c.drawBitmap(smoke, null, RectF(0f, 0f, l.w, l.h), Paint(Paint.FILTER_BITMAP_FLAG))
+        val black = fill(0xFF000000.toInt())
+        for (b in bolts(l)) b.stamp(c, black, fill(Pal.mix(Pal.BG, Pal.CRIMSON, 0.62f)))
+        for ((x, y, q) in moons(l)) { c.drawCircle(x, y, q + 1.1f, fill(Pal.mix(Pal.BG, Pal.CRIMSON, 0.6f))); c.drawCircle(x, y, q, black) }
+        c.drawCircle(l.w / 2, l.ringY, l.ringR + 15, black)
+        val r = Rng(14)
+        repeat(40) {
+            val x = r.f(0f, l.w); val y = r.f(20f, hem(l)); val q = r.f(0.8f, 4.4f); val a = r.f(0f, 6f)
+            c.drawPath(Path().poly(List(4) { k -> P(x + q * r.f(0.4f, 1.7f) * kotlin.math.cos(a + k * 1.57f), y + q * r.f(0.4f, 1.1f) * kotlin.math.sin(a + k * 1.57f)) }), black)
+        }
+        c.saved { translate(0f, hem(l)); Cloak(l.w, l.h, bare = true).draw(this, 0.3f) }
+    }
+
+    fun light(c: Canvas, l: Layout, white: Paint) {
+        val clear = Paint(Paint.ANTI_ALIAS_FLAG).apply { blendMode = BlendMode.CLEAR }
+        for (b in bolts(l)) b.stamp(c, clear, white)
+        for ((x, y, q) in moons(l)) { c.drawCircle(x, y, q + 1.3f, white); c.drawCircle(x, y, q, clear) }
+        c.saved { translate(0f, hem(l)); val k = Cloak(l.w, l.h, bare = true); drawPath(k.rim, white); drawPath(k.shardRim, white) }
+    }
+}
+
+object PictureArt {
+    fun paint(c: Canvas, l: Layout, b: Bitmap) {
+        val s = max(l.w / b.width, l.h / b.height)
+        val w = b.width * s; val h = b.height * s
+        c.drawBitmap(b, null, RectF((l.w - w) / 2, (l.h - h) / 2, (l.w + w) / 2, (l.h + h) / 2), Paint(Paint.FILTER_BITMAP_FLAG))
+        c.drawColor(0x59000000)
+        fun shade(y0: Float, y1: Float, a: Float, b: Float) = Paint().apply { shader = LinearGradient(0f, y0, 0f, y1, Pal.alpha(0xFF030303.toInt(), a), Pal.alpha(0xFF030303.toInt(), b), Shader.TileMode.CLAMP) }
+        c.drawRect(0f, 0f, l.w, l.h, shade(l.favY(0) - 70, l.favY(0) + 40, 0f, 0.80f))
+        c.drawRect(0f, 0f, l.w, l.h, shade(0f, l.ringY + l.ringR + 50, 0.5f, 0f))
+        c.drawCircle(l.w / 2, l.ringY, l.ringR + 15, fill(0xD9000000.toInt()))
+    }
+}

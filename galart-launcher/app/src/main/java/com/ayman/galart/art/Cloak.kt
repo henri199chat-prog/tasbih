@@ -8,9 +8,10 @@ import kotlin.math.sin
 
 /**
  * What the drawer is made of: a torn black wing that opens upwards. Few sharp fingers, the skin between them hanging in
- * bows, ragged and worn through, pieces of it gone with the wind. [back] = the second wing behind the first.
+ * bows, ragged and worn through, pieces of it gone with the wind. [back] = the second wing behind the first; [bare] = as it lies on
+ * Home: lower, without bones or holes.
  */
-class Cloak(private val w: Float, private val h: Float, private val back: Boolean = false) {
+class Cloak(private val w: Float, private val h: Float, private val back: Boolean = false, private val bare: Boolean = false) {
     private val body = Path().apply { fillType = Path.FillType.EVEN_ODD }
     private val bones = Path()
     private val boneLight = Path()
@@ -22,11 +23,13 @@ class Cloak(private val w: Float, private val h: Float, private val back: Boolea
     init {
         val r = Rng(if (back) 23 else 5)
         val f = if (back) floatArrayOf(-0.16f, -30f, 0.13f, -96f, 0.40f, -40f, 0.66f, -112f, 0.90f, -52f, 1.16f, -90f)
+        else if (bare) floatArrayOf(-0.10f, -46f, 0.115f, -84f, 0.36f, -30f, 0.63f, -42f, 0.885f, -96f, 1.13f, -40f)
         else floatArrayOf(-0.12f, -20f, 0.055f, -78f, 0.29f, -22f, 0.545f, -104f, 0.80f, -30f, 0.955f, -74f, 1.14f, -10f)
         val tips = List(f.size / 2) { P(f[it * 2] * w, f[it * 2 + 1]) }
         val top = ArrayList<P>()
         for (i in 0 until tips.size - 1) web(top, tips[i], tips[i + 1], r)
         body.poly(top + listOf(P(w + 90, h + 90), P(-90f, h + 90)))
+        if (!bare) run {
         // the wrist all fingers come from lies low on the right, off the screen
         val wrist = P(w * 0.62f, h * 0.92f)
         for (t in tips) {
@@ -35,6 +38,7 @@ class Cloak(private val w: Float, private val h: Float, private val back: Boolea
             val way = List(9) { q -> val s = q / 8f; val u = 1 - s; P(u * u * t.x + 2 * u * s * k.x + s * s * e.x, u * u * t.y + 2 * u * s * k.y + s * s * e.y) }
             bones.blade(way, 6.5f, 0.22f, 0.6f)
             boneLight.blade(way.map { P(it.x - 2.4f, it.y) }, 1.7f, 0.2f)
+        }
         }
     }
 
@@ -64,7 +68,7 @@ class Cloak(private val w: Float, private val h: Float, private val back: Boolea
         }
         if (back) return
         // worn through under the hem
-        repeat(3) {
+        if (!bare) repeat(3) {
             val t = r.f(0.18f, 0.86f)
             val q = 1 - Math.pow(kotlin.math.abs(2.0 * t - 1), 2.6).toFloat()
             hole(P(lerp(a.x, b.x, t), lerp(a.y, b.y, t) + sag * q + r.f(15f, 34f)), r.f(2.2f, 6.2f), r)

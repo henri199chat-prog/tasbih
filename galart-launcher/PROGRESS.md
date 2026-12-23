@@ -8,6 +8,9 @@ Android launcher (`com.ayman.galart`, minSdk 33, no INTERNET). Original art draw
   flat red claw marks burnt into slate-bordered plates (`Marks`), a red smoky sky, thick black lightning in a red
   line, the drawer as a torn wing, the thorn band behind the dock. Never the character himself, never an emblem of the series; his
   own pictures can become the wallpaper from Settings (stage 2).
+- **Third look (2026-12-23)**: he did not like the armor as a whole. Two other directions sent, waiting for his choice (`Backdrop`):
+  A `Eclipse` (black sun in a red storm, black lightning, the torn cloak under the apps), B `Picture` (his own picture, darkened where
+  words and icons are). `GALART_PICTURE=/path ./shots.sh looks` renders B; never commit his pictures (public repo, not our art).
 - `app/src/main/.../art/`: `Plates` (armor), `Cracks` (veins), `Orbs` (spheres, rims, clock ring), `Bolt` (black lightning), `Cloak`,
   `Digits`, `Slash`, `Light` (light maps + AGSL: baked once, a shader multiplies them by ENERGY), `Scene` (Home, Drawer).
 - `./shots.sh` renders the pictures into `app/build/shots` (Robolectric native graphics; must be `sdk = [36]`: the older native
