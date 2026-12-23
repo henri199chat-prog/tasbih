@@ -46,6 +46,21 @@ object Noise {
         return ((x xor (x ushr 16)) and 0xFFFFFF) / 16777215f
     }
 
+    /** clouds: 2-D noise in five octaves, 0..1 */
+    fun cloud(x: Float, y: Float, s: Int): Float {
+        var v = 0f; var a = 0.5f; var fx = x; var fy = y
+        repeat(5) { o -> v += a * cell(fx, fy, s + o * 31); a *= 0.5f; val t = fx * 1.6f + fy * 1.2f; fy = -fx * 1.2f + fy * 1.6f; fx = t }
+        return v
+    }
+
+    private fun cell(x: Float, y: Float, s: Int): Float {
+        val ix = floor(x).toInt(); val iy = floor(y).toInt()
+        val u = x - ix; val v = y - iy
+        val a = u * u * (3 - 2 * u); val b = v * v * (3 - 2 * v)
+        fun q(i: Int, j: Int) = h(ix + i + (iy + j) * 5273, s)
+        return lerp(lerp(q(0, 0), q(1, 0), a), lerp(q(0, 1), q(1, 1), a), b)
+    }
+
     /** smooth 1-D noise 0..1 that repeats every [period] */
     fun ring(t: Float, period: Int, s: Int): Float {
         val fl = floor(t)

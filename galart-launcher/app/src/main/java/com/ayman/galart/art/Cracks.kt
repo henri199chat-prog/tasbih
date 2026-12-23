@@ -51,27 +51,14 @@ object Cracks {
         val out = ArrayList<Vein>()
         val r = Rng(20)
         val m = l.w / 2
-        fun rim(deg: Float): P { val a = Math.toRadians(deg.toDouble()); return P(m + (l.ringR + 6) * cos(a).toFloat(), l.ringY + (l.ringR + 6) * sin(a).toFloat()) }
-        // up and out, to the edges of the screen
-        for ((deg, to, w) in listOf(
-            Triple(-146f, P(-6f, l.ringY - 150), 1.25f), Triple(-52f, P(l.w * 0.86f, -8f), 1.1f), Triple(-8f, P(l.w + 6, l.ringY + 8), 1.0f),
-            Triple(168f, P(-6f, l.ringY + 62), 1.2f), Triple(38f, P(l.w + 6, l.ringY + 196), 1.2f), Triple(128f, P(-6f, l.ringY + 222), 1.25f),
-        )) grow(out, jag(rim(deg), to, r, 11f), w, 0.15f, r, 2, 0.42f)
         // the trunk, down the middle, and from it one vein to every orb
         val f = l.favorites
-        val stops = listOf(P(m - 5, l.favY(0) - 58), P(m + 4, l.favY(1) - 46), P(m - 2, l.dockTop - 6))
-        var from = rim(92f)
-        val ws = floatArrayOf(1.9f, 1.5f, 1.1f, 0.6f)
-        stops.forEachIndexed { i, s -> grow(out, jag(from, s, r, 7f), ws[i], ws[i + 1], r, 2, 0.5f); from = s }
+        val stops = listOf(P(m, l.favY(0) - 24), P(m + 1, l.favY(1) - 34), P(m - 2, l.dockTop - 6))
+        
         f.forEachIndexed { i, o ->
             val s = stops[if (i < 4) 0 else 1]
             val a = atan2(s.y - o.y, s.x - o.x)
-            grow(out, jag(P(s.x, s.y), P(o.x + l.orbR * cos(a), o.y + l.orbR * sin(a)), r, 6f), 1.05f, 0.45f, r, 1, 0.34f)
-        }
-        l.dock.forEach { o ->
-            val s = stops[2]
-            val a = atan2(s.y - o.y, s.x - o.x)
-            grow(out, jag(s, P(o.x + l.orbR * cos(a), o.y + l.orbR * sin(a)), r, 4f), 0.7f, 0.3f, r, 1, 0.15f)
+            grow(out, jag(P(s.x, s.y), P(o.x + l.orbR * cos(a), o.y + l.orbR * sin(a)), r, 6f), 2.1f, 0.8f, r, 1, 0.3f)
         }
         return out
     }

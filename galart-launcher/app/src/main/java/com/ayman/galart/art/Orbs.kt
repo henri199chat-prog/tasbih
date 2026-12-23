@@ -2,6 +2,7 @@ package com.ayman.galart.art
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Path
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -9,12 +10,13 @@ import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.pow
+import kotlin.math.sin
 import kotlin.math.sqrt
 
 /** Matte black spheres in an eclipse: an uneven crimson rim, hot on one side, licking outwards there. */
 object Orbs {
     /** the bitmap is this many radii wide, so the glow has room */
-    const val PAD = 1.62f
+    const val PAD = 1.85f
 
     fun body(rPx: Float): Bitmap {
         val n = (rPx * 2 * PAD).toInt()
@@ -43,61 +45,46 @@ object Orbs {
         return Bitmap.createBitmap(px, n, n, Bitmap.Config.ARGB_8888)
     }
 
-    /** the light of the rim: red = the fire, green = its near glow, blue = the wide one */
+    /**
+     * The light of the rim: a red thread wound round the black ball by a nervous hand, coming loose at one place and
+     * whipping away. The loose ends always go up, never down over the name.
+     */
     fun rim(rPx: Float, seed: Int): Bitmap {
         val n = (rPx * 2 * PAD).toInt()
-        val px = IntArray(n * n)
+        val u = rPx / 29f // drawn as if the ball were 29 dp
         val r = Rng(seed + 100)
-        val hot = r.f(0f, (2 * PI).toFloat())
-        for (y in 0 until n) for (x in 0 until n) {
-            val dx = (x + 0.5f - n / 2f) / rPx
-            val dy = (y + 0.5f - n / 2f) / rPx
-            val d = sqrt(dx * dx + dy * dy)
-            if (d < 0.55f) { px[y * n + x] = 0xFF000000.toInt(); continue }
-            val a = atan2(dy, dx)
-            val u = ((a / (2 * PI)).toFloat() + 1f)
-            val h = ((cos(a - hot) + 1) / 2).pow(2.4f)
-            val nA = Noise.ring(u * 7, 7, seed)
-            val nB = Noise.ring(u * 19, 19, seed + 5)
-            val th = (0.012f + 0.085f * (0.25f + 0.75f * h) * (0.3f * nA + 0.7f * nA * nB) + 0.03f * h)
-            // tongues: thrown outwards and swept to one side
-            val sw = u + (d - 1) * 0.22f
-            val t = Noise.ring(sw * 23, 23, seed + 9) * 0.6f + Noise.ring(sw * 47, 47, seed + 11) * 0.4f
-            val tongue = 0.24f * h * max(0f, t - 0.42f) * 1.9f
-            val out = d - 1
-            val core = if (out < 0) 1 - smooth(th * 0.35f, th * 1.0f, -out) else 1 - smooth(th * 0.3f + tongue * 0.25f, th * 0.75f + tongue + 0.012f, out)
-            val near = exp(-abs(out) / (0.035f + 0.07f * h)) * (0.35f + 0.65f * h)
-            val wide = exp(-abs(out) / 0.17f) * (0.28f + 0.72f * h) * (1 - smooth(PAD - 1.25f, PAD - 1.02f, out))
-            val i = core * (0.62f + 0.38f * h)
-            px[y * n + x] = (0xFF shl 24) or ((i * 255).toInt().coerceIn(0, 255) shl 16) or ((near * (1 - smooth(PAD - 1.25f, PAD - 1.02f, out)) * 255).toInt() shl 8) or (wide * 200).toInt()
+        val c = n / u / 2
+        val R = 29f
+        val p = Path()
+        val loose = r.f(-2.7f, -0.45f)
+        val pts = List(97) { val v = it / 96f; val a = loose + v * 6.2832f; val q = R + 0.5f + 1.3f * (Noise.ring(v * 13, 13, seed) - 0.5f); P(c + q * cos(a), c + q * sin(a)) }
+        for (i in 0 until 96) {
+            val v = i / 96f
+            // heaviest where it comes loose
+            val near = (cos(v * 6.2832f) + 1) / 2
+            val w = 0.9f + 1.5f * Noise.ring(v * 11, 11, seed + 50).pow(2) + 2.6f * near.pow(5)
+            p.taper(listOf(pts[i], pts[i + 1]), w, w * 0.92f)
+            // thorns torn out of the line, all the same way round
+            if (i % 6 == 3 && near > 0.35f && Noise.ring(v * 17, 17, seed + 3) > 0.4f) {
+                val a = loose + (v + 0.045f) * 6.2832f; val q = R + 2f + 6.5f * near * r.f(0.5f, 1f)
+                p.poly(listOf(pts[i], P(c + q * cos(a), c + q * sin(a)), pts[minOf(96, i + 3)]))
+            }
         }
-        return Bitmap.createBitmap(px, n, n, Bitmap.Config.ARGB_8888)
+        // the whip: straight pieces with hard corners
+        var a = loose - 0.35f
+        var x = c + R * cos(loose); var y = c + R * sin(loose)
+        val whip = arrayListOf(P(x, y))
+        for (q in 0 until 4) { val s = r.f(4f, 7.5f); x += s * cos(a); y += s * sin(a); a += (if (q % 2 == 0) 1f else -1f) * r.f(0.5f, 1.1f); whip.add(P(x, y)) }
+        p.taper(whip, 2.2f, 0f)
+        return LightMap.bake(n, n, u, near = 0.8f, wide = 0.8f) { drawPath(p, fill(0xFFFFFFFF.toInt())) }
     }
 
-    /** the ring of the clock: one stroke of light drawn by hand, thick and thin, its strands parting */
-    fun ring(rPx: Float, density: Float): Bitmap {
-        val n = ((rPx + 30 * density) * 2).toInt()
-        val px = IntArray(n * n)
-        for (y in 0 until n) for (x in 0 until n) {
-            val dx = x + 0.5f - n / 2f
-            val dy = y + 0.5f - n / 2f
-            val d = (sqrt(dx * dx + dy * dy) - rPx) / density
-            if (abs(d) > 29f) { px[y * n + x] = 0xFF000000.toInt(); continue }
-            val u = ((atan2(dy, dx) / (2 * PI)).toFloat() + 1.25f) % 1f
-            var core = 0f
-            var g = 0f
-            for (k in 0 until 3) {
-                val off = (Noise.ring(u * (5 + k), 5 + k, 70 + k) - 0.5f) * (4.2f + k * 3.4f)
-                val w = (0.2f + 3.1f * Noise.ring(u * (11 + 6 * k), 11 + 6 * k, 80 + k).pow(2.1f) + 0.5f * Noise.ring(u * 61, 61, 60 + k)) * (if (k == 0) 1.1f else 0.5f)
-                val dry = if (k == 0) 1f else smooth(0.3f, 0.55f, Noise.ring(u * 13, 13, 90 + k))
-                val q = abs(d - off)
-                core = max(core, (1 - smooth(w * 0.55f, w * 0.55f + 0.55f, q)) * dry * (if (k == 0) 1f else 0.75f))
-                g += exp(-q / 2.6f) * dry * 0.5f
-            }
-            val wide = exp(-abs(d) / 8f) * (1 - smooth(20f, 28f, abs(d)))
-            px[y * n + x] = (0xFF shl 24) or ((core * 255).toInt() shl 16) or ((g.coerceAtMost(1f) * 255).toInt() shl 8) or (wide * 230).toInt()
-        }
-        return Bitmap.createBitmap(px, n, n, Bitmap.Config.ARGB_8888)
+    /** the ring of the clock ([Marks.ring]) */
+    fun ring(radius: Float, density: Float): Bitmap {
+        val n = ((radius + 34) * 2 * density).toInt()
+        val m = n / density / 2
+        val p = Path().also { Marks.ring(it, m, m, radius) }
+        return LightMap.bake(n, n, density, near = 0.8f, wide = 0.7f) { drawPath(p, fill(0xFFFFFFFF.toInt())) }
     }
 
     fun draw(c: Canvas, b: Bitmap, p: android.graphics.Paint?, xPx: Float, yPx: Float) {

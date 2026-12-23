@@ -48,7 +48,7 @@ object LightMap {
      * Bakes what [draw] paints in white (in dp) into a light map of [pw] x [ph] pixels; [quiet] are places where no
      * light may ever be: behind words.
      */
-    fun bake(pw: Int, ph: Int, density: Float, quiet: List<RectF> = emptyList(), near: Float = 1f, wide: Float = 1f, draw: Canvas.() -> Unit): Bitmap {
+    fun bake(pw: Int, ph: Int, density: Float, quiet: List<RectF> = emptyList(), near: Float = 1f, wide: Float = 1f, sky: Bitmap? = null, draw: Canvas.() -> Unit): Bitmap {
         val full = Bitmap.createBitmap(pw, ph, Bitmap.Config.ARGB_8888)
         Canvas(full).apply { scale(density, density); draw() }
         if (quiet.isNotEmpty()) Canvas(full).apply {
@@ -80,6 +80,22 @@ object LightMap {
             return lerp(lerp(a[o], a[o + i1], u), lerp(a[o + j1], a[o + i1 + j1], u), v)
         }
         for (i in g.indices) { g[i] *= mask[i]; b[i] *= mask[i] }
+        // where the sky is open, smoke waits for the light ([sky] = opaque where something stands before it)
+        if (sky != null) {
+            val o = Bitmap.createScaledBitmap(sky, sw, sh, true)
+            val sp = IntArray(sw * sh)
+            o.getPixels(sp, 0, sw, 0, 0, sw, sh)
+            for (y in 0 until sh) for (x in 0 until sw) {
+                val i = y * sw + x
+                val open = (1 - (sp[i] ushr 24) / 255f) * mask[i]
+                if (open <= 0f) continue
+                val fx = x * q / density; val fy = y * q / density
+                val warp = Noise.cloud(fx / 90f, fy / 90f, 3)
+                val c = smooth(0.34f, 0.72f, Noise.cloud(fx / 74f + warp * 1.9f, fy / 58f - warp, 9))
+                g[i] = max(g[i], open * (0.06f + 0.34f * c * c) / 2.6f / near)
+                b[i] = max(b[i], open * (0.10f + 0.9f * c) / 7f / wide)
+            }
+        }
         for (y in 0 until ph) for (x in 0 until pw) {
             val o = y * pw + x
             val fx = (x + 0.5f) / q - 0.5f
@@ -103,12 +119,12 @@ half3 fire(float v) {
     return x < 0.45 ? a * (x / 0.45) : (x < 0.85 ? mix(a, b, (x - 0.45) / 0.4) : mix(b, c, min(1.0, (x - 0.85) / 0.35)));
 }
 half3 lit(float3 l, float e) {
-    float k = e <= 0.001 ? 0.0 : 0.17 + 1.0 * pow(e, 0.8);
+    float k = e <= 0.001 ? 0.0 : 0.13 + 1.04 * pow(e, 0.8);
     float over = max(0.0, e - 0.6) * 2.5;
     half3 o = fire(l.r * k);
     o = max(o, fire(l.g * k * 0.80) * smoothstep(0.02, 0.5, e));
     o += half3(0.42, 0.018, 0.04) * l.b * pow(e, 1.25) * 0.9;
-    return o + half3(1.0, 0.29, 0.24) * l.r * l.g * over * 0.35;
+    return o + half3(1.0, 0.29, 0.24) * l.r * l.g * over * 0.10;
 }
 """
 
@@ -181,11 +197,12 @@ half4 main(float2 p) {
         float2 d = p - mid;
         float a = atan(d.x, -d.y) / 6.2831853;
         a = a < 0.0 ? a + 1.0 : a;
-        float slant = (length(d) / mid.x - 0.8) * 0.16;
+        float slant = (length(d) / mid.x - 0.76) * 0.10;
         k = 1.0 - smoothstep(upTo - 0.002, upTo + 0.001, a + slant);
         k *= a > 0.5 ? 1.0 : smoothstep(0.0, 0.002, a + slant - 0.004);
     }
-    half3 o = lit(l * k, energy);
+    float soft = upTo < 1.5 ? 0.35 + 0.65 * k : 1.0;
+    half3 o = lit(float3(l.r * k, l.g * k, l.b * k * soft), energy);
     return half4(o, 0.0);
 }""")
     val paint = Paint().apply { shader = s }

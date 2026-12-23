@@ -2,116 +2,106 @@ package com.ayman.galart.art
 
 import android.graphics.Canvas
 import android.graphics.Path
-import kotlin.math.PI
 import kotlin.math.cos
-import kotlin.math.max
+import kotlin.math.hypot
 import kotlin.math.sin
 
 /**
- * The torn cloak the drawer is made of. Cloth in a wind that blows to the right: a long swinging hem, torn into few
- * big strips that curl over and many short threads, burnt pieces letting go of the tips. [back] = the layer behind it.
+ * What the drawer is made of: a torn black wing that opens upwards. Few sharp fingers, the skin between them hanging in
+ * bows, ragged and worn through, pieces of it gone with the wind. [back] = the second wing behind the first.
  */
-class Cloak(private val w: Float, private val h: Float, seed: Int = 5, private val back: Boolean = false) {
-    private val body = Path().apply { fillType = Path.FillType.WINDING }
-    private val folds = Path()
-    private val foldLight = Path()
+class Cloak(private val w: Float, private val h: Float, private val back: Boolean = false) {
+    private val body = Path().apply { fillType = Path.FillType.EVEN_ODD }
+    private val bones = Path()
+    private val boneLight = Path()
     private val shards = Path()
-    /** where light catches the hem: the windward side of the strips, not all the way round */
+    /** the lit hem */
     val rim = Path()
     val shardRim = Path()
 
-    private val lift = if (back) 20f else 0f
-
-    private fun hem(x: Float): Float = 14f - lift + 15f * sin(x * 0.0125f + (if (back) 3.4f else 0.5f)) + 8f * sin(x * 0.041f + 2)
-
     init {
-        val r = Rng(seed)
+        val r = Rng(if (back) 23 else 5)
+        val f = if (back) floatArrayOf(-0.16f, -30f, 0.13f, -96f, 0.40f, -40f, 0.66f, -112f, 0.90f, -52f, 1.16f, -90f)
+        else floatArrayOf(-0.12f, -20f, 0.055f, -78f, 0.29f, -22f, 0.545f, -104f, 0.80f, -30f, 0.955f, -74f, 1.14f, -10f)
+        val tips = List(f.size / 2) { P(f[it * 2] * w, f[it * 2 + 1]) }
         val top = ArrayList<P>()
-        var x = -50f
-        top.add(P(x, hem(x)))
-        var rest = 0
-        while (x < w + 40) {
-            val big = rest <= 0 && r.f() < 0.75f
-            rest = if (big) 1 + r.i(2) else rest - 1
-            val tw = if (big) r.f(34f, 62f) else r.f(14f, 30f)
-            val th = if (big) r.f(40f, 88f) else r.f(12f, 34f)
-            val lean = th * r.f(0.2f, 0.5f)
-            val a = P(x, hem(x))
-            val b = P(x + tw, hem(x + tw) + r.f(0f, 7f))
-            val tip = P(x + tw * 0.4f + lean, a.y - th)
-            // the windward side bellies out, the lee side is hollow: a strip that curls over
-            strip(top, a, P(x + tw * 0.02f + lean * 0.12f, a.y - th * 0.72f), tip, if (big) 9 else 3, r, if (big) 1.5f else 0.6f, true)
-            strip(top, tip, P(x + tw * 0.72f + lean * 0.22f, a.y - th * 0.34f), b, if (big) 10 else 3, r, if (big) 2.6f else 0.8f, false)
-            if (big) {
-                fold(a, b, r)
-                if (!back) pieces(tip, r)
-            }
-            x += tw
-        }
+        for (i in 0 until tips.size - 1) web(top, tips[i], tips[i + 1], r)
         body.poly(top + listOf(P(w + 90, h + 90), P(-90f, h + 90)))
+        // the wrist all fingers come from lies low on the right, off the screen
+        val wrist = P(w * 0.62f, h * 0.92f)
+        for (t in tips) {
+            val k = P(lerp(t.x, wrist.x, 0.13f) + (t.x - wrist.x) * 0.05f, lerp(t.y, wrist.y, 0.13f))
+            val e = P(lerp(t.x, wrist.x, 0.27f), lerp(t.y, wrist.y, 0.27f))
+            val way = List(9) { q -> val s = q / 8f; val u = 1 - s; P(u * u * t.x + 2 * u * s * k.x + s * s * e.x, u * u * t.y + 2 * u * s * k.y + s * s * e.y) }
+            bones.blade(way, 6.5f, 0.22f, 0.6f)
+            boneLight.blade(way.map { P(it.x - 2.4f, it.y) }, 1.7f, 0.2f)
+        }
     }
 
-    private fun strip(out: ArrayList<P>, a: P, k: P, b: P, n: Int, r: Rng, rough: Float, windward: Boolean) {
+    private fun web(out: ArrayList<P>, a: P, b: P, r: Rng) {
+        val d = hypot(b.x - a.x, b.y - a.y)
+        val sag = d * 0.44f
+        val n = (d / 5.5f).toInt()
         var last = a
+        out.add(a)
         for (i in 1..n) {
             val t = i / n.toFloat()
-            val u = 1 - t
-            var px = u * u * a.x + 2 * u * t * k.x + t * t * b.x
-            var py = u * u * a.y + 2 * u * t * k.y + t * t * b.y
-            if (i < n) { px += r.f(-rough, rough); py += r.f(-rough, rough) }
-            // a nick: the cloth gives, a thread stays
-            if (i in 2 until n && r.f() < 0.4f && n > 5) {
-                val dir = if (windward) 1f else -1f
-                out.add(P(px + dir * r.f(3f, 9f), py + r.f(4f, 11f)))
-                out.add(P(px - dir * r.f(0f, 2f), py + r.f(0f, 3f)))
+            // steep at the fingers, round between them
+            val q = 1 - Math.pow(kotlin.math.abs(2.0 * t - 1), 2.6).toFloat()
+            var px = lerp(a.x, b.x, t)
+            var py = lerp(a.y, b.y, t) + sag * q
+            if (i < n) {
+                // torn: threads that stand, notches that run in
+                val e = 4 * t * (1 - t)
+                px += r.f(-2.4f, 2.4f)
+                py += when { i % 4 == 0 -> -r.f(4f, 17f) * e; i % 4 == 2 -> r.f(2f, 11f) * e; else -> r.f(-2f, 2f) }
             }
             val p = P(px, py)
             out.add(p)
-            val high = if (windward) t else 1 - t
-            if (high > 0.12f) rim.taper(listOf(last, p), (if (windward) 1.7f else 0.8f) * high, (if (windward) 1.7f else 0.8f) * max(0f, high - 0.12f))
+            val s = 0.55f + 1.25f * (1 - q) + (if (py < last.y) 0.45f else 0f)
+            rim.taper(listOf(last, p), s, s * 0.8f)
             last = p
         }
-    }
-
-    /** folds hang from where it is torn, long and slightly bent */
-    private fun fold(a: P, b: P, r: Rng) {
-        val l = r.f(260f, 560f)
-        val s = r.f(-34f, -12f)
-        val x0 = a.x + 2
-        folds.poly(listOf(P(x0, a.y + 26), P(lerp(a.x, b.x, 0.62f), a.y + 58), P(lerp(a.x, b.x, 0.5f) + s * 0.4f, a.y + l * 0.5f), P(x0 + s, a.y + l), P(x0 + s * 0.35f - 4, a.y + l * 0.45f)))
-        foldLight.blade(listOf(P(x0, a.y + 24), P(x0 + s * 0.12f - 3, a.y + l * 0.25f), P(x0 + s * 0.35f - 4, a.y + l * 0.45f), P(x0 + s, a.y + l)), 0.9f)
-    }
-
-    /** what has let go drifts up the wind, smaller the farther it is */
-    private fun pieces(tip: P, r: Rng) {
-        repeat(6 + r.i(4)) {
-            val up = r.f(5f, 100f)
-            val s = lerp(6.2f, 1.1f, up / 100f) * r.f(0.6f, 1.25f)
-            val cx = tip.x + up * r.f(0.55f, 0.95f)
-            val cy = tip.y - up * 0.62f + r.f(-7f, 9f)
-            val a = r.f(0f, 6.28f)
-            val q = List(4) { k -> val an = a + k * (PI / 2).toFloat() + r.f(-0.4f, 0.4f); P(cx + s * r.f(0.5f, 1.7f) * cos(an), cy + s * r.f(0.35f, 1f) * sin(an)) }
-            shards.poly(q)
-            shardRim.taper(listOf(q[0], q[1]), 1f, 0f)
+        if (back) return
+        // worn through under the hem
+        repeat(3) {
+            val t = r.f(0.18f, 0.86f)
+            val q = 1 - Math.pow(kotlin.math.abs(2.0 * t - 1), 2.6).toFloat()
+            hole(P(lerp(a.x, b.x, t), lerp(a.y, b.y, t) + sag * q + r.f(15f, 34f)), r.f(2.2f, 6.2f), r)
         }
+        repeat(9) {
+            val c = if (r.f() < 0.65f) (if (a.y < b.y) a else b) else P(lerp(a.x, b.x, r.f()), (a.y + b.y) / 2 + sag * 0.5f)
+            val up = r.f(4f, 84f)
+            val s = lerp(5.4f, 1.1f, up / 84f) * r.f(0.6f, 1.25f)
+            val cx = c.x + up * r.f(-0.35f, 0.8f); val cy = c.y - up * 0.5f + r.f(-6f, 12f); val an = r.f(0f, 6.28f)
+            val p = List(5) { k -> val g = an + k * 1.256f; val m = s * r.f(0.35f, 1.5f); P(cx + m * cos(g), cy + m * 0.75f * sin(g)) }
+            shards.poly(p)
+            shardRim.taper(listOf(p[0], p[1]), 1f, 0f); shardRim.taper(listOf(p[1], p[2]), 0.8f, 0f)
+        }
+    }
+
+    private fun hole(c: P, s: Float, r: Rng) {
+        val q = List(9) { k -> val a = k * 0.698f; val m = s * r.f(0.55f, 1.6f); P(c.x + m * 0.75f * cos(a), c.y + m * 1.35f * sin(a)) }
+        body.poly(q)
+        for (i in q.indices) rim.taper(listOf(q[i], q[(i + 1) % q.size]), 0.9f, 0.9f)
     }
 
     fun draw(c: Canvas, e: Float) {
         if (back) { c.drawPath(body, BACK); return }
         c.drawPath(shards, BLACK)
         c.drawPath(body, BLACK)
-        c.drawPath(folds, FOLD)
-        c.drawPath(foldLight, COLD)
+        c.drawPath(bones, BONE)
+        c.drawPath(boneLight, COLD)
         EDGE.alpha = (255 * (0.2f + 0.8f * e)).toInt().coerceAtMost(255)
         c.drawPath(rim, EDGE)
         c.drawPath(shardRim, EDGE)
     }
 
     private companion object {
-        val BLACK = fill(0xFF040405.toInt())
-        val BACK = fill(Pal.mix(0xFF000000.toInt(), Pal.DARK_RED, 0.13f))
-        val FOLD = fill(Pal.mix(Pal.BG, Pal.PLATE, 0.42f))
-        val COLD = fill(Pal.alpha(Pal.EDGE, 0.34f))
+        val BLACK = fill(0xFF060607.toInt())
+        val BACK = fill(Pal.mix(0xFF000000.toInt(), Pal.DARK_RED, 0.18f))
+        val BONE = fill(Pal.mix(Pal.BG, Pal.PLATE, 0.7f))
+        val COLD = fill(Pal.alpha(Pal.EDGE, 0.55f))
         val EDGE = fill(Pal.CRIMSON)
     }
 }

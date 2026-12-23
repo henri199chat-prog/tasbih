@@ -3,6 +3,11 @@
 Android launcher (`com.ayman.galart`, minSdk 33, no INTERNET). Original art drawn in code only. Owner: Ayman; explain in simple Arabic.
 
 - **Stage 1 (2026-12-23), look only: waiting for Ayman's approval of the pictures.** No launcher behaviour yet, no APK, no signing key.
+- **Stage 1, second look (2026-12-23)**: Ayman sent 8 pictures: it must recall Asta's devil form (Black Clover) at first sight, his
+  favourite character. What carries it, all original shapes: ribbed horns round the clock, the battery ring as a band of thorns, broad
+  flat red claw marks burnt into slate-bordered plates (`Marks`), torn wings before a red smoky sky, thick black lightning in a red
+  line, the drawer as a torn wing, the thorn band behind the dock. Never the character himself, never an emblem of the series; his
+  own pictures can become the wallpaper from Settings (stage 2).
 - `app/src/main/.../art/`: `Plates` (armor), `Cracks` (veins), `Orbs` (spheres, rims, clock ring), `Bolt` (black lightning), `Cloak`,
   `Digits`, `Slash`, `Light` (light maps + AGSL: baked once, a shader multiplies them by ENERGY), `Scene` (Home, Drawer).
 - `./shots.sh` renders the pictures into `app/build/shots` (Robolectric native graphics; must be `sdk = [36]`: the older native

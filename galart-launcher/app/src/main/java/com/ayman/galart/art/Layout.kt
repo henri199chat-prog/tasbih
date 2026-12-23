@@ -2,13 +2,16 @@ package com.ayman.galart.art
 
 /** Where everything is on Home, in dp. */
 class Layout(val w: Float, val h: Float, val top: Float = 34f, val bottom: Float = 24f) {
-    val ringR = 106f
-    val ringY = top + ringR + 34f
+    val ringR = 100f
+    val ringY = top + ringR + 46f
     val orbR = 29f
     val dockBottom = h - bottom - 10f
     val dockTop = dockBottom - 92f
 
     fun favY(row: Int): Float = dockTop - 214f + row * 102f
+
+    /** where the shoulders begin */
+    val shoulderY = ringY + ringR + 46f
 
     private val xs = FloatArray(4) { w * (0.5f + (it - 1.5f) * 0.242f) }
 

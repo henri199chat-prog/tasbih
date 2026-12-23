@@ -85,7 +85,7 @@ class Shots {
             touchX = fx; touchY = fy; touchR = 250f; touchE = 0.55f
             for (i in 0 until 12) { val p = (l.favorites + l.dock)[i]; val q = kotlin.math.hypot(p.x - fx, p.y - fy); orbE[i] = 0.1f + 0.62f * (1 - smooth(60f, 240f, q)) }
             embers = Embers(26, fx, fy, 84f, 92f, 4); embersE = 0.85f
-            bolts.add(Bolt(P(fx, fy), P(l.favorites[2].x + 14, l.favorites[2].y - l.orbR + 4), 31)); bolts.add(Bolt(P(fx, fy), P(l.favorites[3].x, l.favorites[3].y - l.orbR), 44, 1.5f)); boltE = 1f
+            bolts.add(Bolt(P(fx, fy), P(l.favorites[2].x + 14, l.favorites[2].y - l.orbR + 4), 31, 4.6f)); bolts.add(Bolt(P(fx, fy), P(l.favorites[3].x, l.favorites[3].y - l.orbR), 44, 3f)); boltE = 1f
         }
         shot("2-awakened") { scene.draw(this, awake) }
 

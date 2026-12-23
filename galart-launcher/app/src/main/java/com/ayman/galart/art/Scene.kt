@@ -43,7 +43,7 @@ class HomeScene(val l: Layout, private val d: Float, private val fonts: Fonts, v
     private val rims = List(6) { GlowShader(Orbs.rim(l.orbR * d, it)) }
     private val rimSize = body.width.toFloat()
     private val icons: List<Bitmap>
-    private val ringBmp: Bitmap = Orbs.ring(l.ringR * d, d)
+    private val ringBmp: Bitmap = Orbs.ring(l.ringR, d)
     private val ring: GlowShader = GlowShader(ringBmp)
     private val numbers: Bitmap
     private val numberLight: GlowShader
@@ -51,27 +51,39 @@ class HomeScene(val l: Layout, private val d: Float, private val fonts: Fonts, v
     init {
         val veins = Cracks.home(l)
         l.favorites.forEachIndexed { i, p -> quiet.add(nameBox(apps[i].name, p.x, p.y + l.labelDrop, 84f)) }
-        val dateBox = nameBox(date, l.w / 2, l.ringY + l.ringR + 31f, 200f, 13f)
+        val dateBox = nameBox(date, l.w / 2, l.ringY + l.ringR + 36f, 200f, 13f)
         quiet.add(dateBox)
         quiet.add(RectF(l.w / 2 - 80, l.ringY - 34, l.w / 2 + 80, l.ringY + 34))
 
+        val marks = Marks.home(l)
+        val sky = Bitmap.createBitmap(pw, ph, Bitmap.Config.ARGB_8888)
+        Canvas(sky).apply { scale(d, d); Plates.wings(this, l); Plates.armor(this, l) }
         val base = Bitmap.createBitmap(pw, ph, Bitmap.Config.ARGB_8888)
         Canvas(base).apply {
             scale(d, d)
-            Plates.armor(this, l)
+            drawColor(Pal.mix(Pal.BG, Pal.DARK_RED, 0.07f))
+            save(); scale(1 / d, 1 / d); drawBitmap(sky, 0f, 0f, null); restore()
+            burn(this, marks)
             groove(this, veins)
             Plates.dock(this, l)
+            burn(this, Marks.dock(l))
             for (i in 0 until 8) Plates.name(this, quiet[i].left, quiet[i].top, quiet[i].width(), quiet[i].height())
             Plates.name(this, dateBox.left, dateBox.top, dateBox.width(), dateBox.height())
             l.favorites.forEachIndexed { i, p -> word(this, apps[i].name, p.x, p.y + l.labelDrop, 84f) }
-            word(this, date, l.w / 2, l.ringY + l.ringR + 31f, 200f, 13f)
+            word(this, date, l.w / 2, l.ringY + l.ringR + 36f, 200f, 13f)
         }
         val white = fill(0xFFFFFFFF.toInt())
-        val light = LightMap.bake(pw, ph, d, quiet) { drawPath(Cracks.path(veins), white) }
+        val light = LightMap.bake(pw, ph, d, quiet, near = 0.75f, wide = 0.6f, sky = sky) {
+            drawPath(marks, white); drawPath(Cracks.path(veins), white)
+            // the dock lies over what is under it, and has its own band
+            val cut = Paint().apply { blendMode = android.graphics.BlendMode.CLEAR }
+            drawRect(10f, l.dockTop + 2, l.w - 10, l.dockBottom, cut)
+            drawPath(Marks.dock(l), white)
+        }
         shader = ArmorShader(base, light)
         icons = apps.map { iconBitmap(it, d) }
 
-        val n = Digits(fonts.latinBold, 74f)
+        val n = Digits(fonts.latinBold, 68f)
         val s = (l.ringR * 2 * d).toInt()
         numbers = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
         var cuts = Path()
@@ -83,6 +95,13 @@ class HomeScene(val l: Layout, private val d: Float, private val fonts: Fonts, v
             cuts.addPath(n.draw(this, mm, m, m + n.cap / 2 + 5f, 8))
         }
         numberLight = GlowShader(LightMap.bake(s, s, d, wide = 0.5f) { drawPath(cuts, white) })
+    }
+
+    /** a mark is burnt in: sunk, black around its edge, dull inside while there is no light */
+    private fun burn(c: Canvas, p: Path) {
+        c.drawPath(p, line(0xFF000000.toInt(), 3.4f).apply { strokeJoin = Paint.Join.ROUND })
+        c.saved { translate(0.9f, 1.2f); drawPath(p, line(Pal.alpha(Pal.EDGE, 0.5f), 0.9f)) }
+        c.drawPath(p, fill(Pal.mix(0xFF000000.toInt(), Pal.DARK_RED, 0.25f)))
     }
 
     /** the cracks are there without any light too: a black groove with one cold lip */
@@ -159,7 +178,7 @@ class DrawerScene(private val l: Layout, private val d: Float, private val fonts
     private val cols = 4
     private val cellH = 98f
     private val cloak = Cloak(l.w, l.h)
-    private val far = Cloak(l.w, l.h, 23, back = true)
+    private val far = Cloak(l.w, l.h, back = true)
     private val glowTop = 150f
     private val glowBmp: Bitmap
     private val glow: GlowShader

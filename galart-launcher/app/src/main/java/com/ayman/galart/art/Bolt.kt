@@ -12,7 +12,7 @@ import kotlin.math.sin
  * Black lightning: the bolt itself is a hole, the light is what bleeds out around it. Shapes are made when it strikes
  * (a new one every time); drawing one allocates nothing.
  */
-class Bolt(a: P, b: P, seed: Int, private val w: Float = 2.1f) {
+class Bolt(a: P, b: P, seed: Int, private val w: Float = 4.2f) {
     private val core = Path()
     private val hot = Path()
     private val red = Path()
@@ -21,13 +21,27 @@ class Bolt(a: P, b: P, seed: Int, private val w: Float = 2.1f) {
     init {
         val r = Rng(seed)
         val main = broken(a, b, r)
-        add(main, w)
-        repeat(2 + r.i(2)) {
-            val i = 1 + r.i(main.size - 2)
-            val ang = atan2(b.y - a.y, b.x - a.x) + r.sign() * r.f(0.35f, 0.7f)
-            val l = hypot(b.x - a.x, b.y - a.y) * r.f(0.2f, 0.4f)
-            add(broken(main[i], P(main[i].x + l * cos(ang), main[i].y + l * sin(ang)), r), w * 0.55f)
+        val rough = shiver(main, r, 1.3f)
+        black(rough, w, r)
+        // thinner ones break away: these are red only, too thin to be black inside
+        repeat(3) {
+            val i = r.i((main.size - 1))
+            val ang = atan2(b.y - a.y, b.x - a.x) + r.sign() * r.f(0.35f, 0.9f)
+            val l = hypot(b.x - a.x, b.y - a.y) * r.f(0.22f, 0.42f)
+            val q = shiver(broken(main[i], P(main[i].x + l * cos(ang), main[i].y + l * sin(ang)), r), r, 1.2f)
+            hot.blade(q, 1.3f); haze.blade(q, 6f, tip = 2f)
         }
+    }
+
+    /** it trembles all along its way */
+    private fun shiver(p: List<P>, r: Rng, by: Float): List<P> {
+        val out = arrayListOf(p[0])
+        for (i in 1 until p.size) {
+            val a = p[i - 1]; val b = p[i]
+            val n = (hypot(b.x - a.x, b.y - a.y) / 5.2f).toInt().coerceAtLeast(1)
+            for (k in 1..n) { val t = k / n.toFloat(); out.add(if (i == p.size - 1 && k == n) b else P(lerp(a.x, b.x, t) + r.f(-by, by), lerp(a.y, b.y, t) + r.f(-by, by))) }
+        }
+        return out
     }
 
     /** few pieces, long and dead straight; now and then a short hard step to the side */
@@ -47,11 +61,23 @@ class Bolt(a: P, b: P, seed: Int, private val w: Float = 2.1f) {
         return out
     }
 
-    private fun add(p: List<P>, w: Float) {
-        core.blade(p, w)
-        hot.blade(p, w + 1.3f, tip = 0.25f)
-        red.blade(p, w + 3f, tip = 0.8f)
-        haze.blade(p, w + 11f, tip = 4f)
+    /** the black heart: thick and thin like ink, everywhere held in a red line */
+    private fun black(p: List<P>, w: Float, r: Rng) {
+        val n = p.size
+        val k = FloatArray(n) { val t = it / (n - 1f); w * (if (t < 0.2f) 0.3f + 3.5f * t else 1f) * (1 - smooth(0.55f, 1f, t) * 0.95f) * r.f(0.62f, 1.3f) }
+        core.addPath(ink(p, k, 0f)); hot.addPath(ink(p, k, 2f)); red.addPath(ink(p, k, 4.6f)); haze.addPath(ink(p, k, 13f))
+    }
+
+    private fun ink(p: List<P>, k: FloatArray, more: Float): Path {
+        val l = ArrayList<P>(); val r = ArrayList<P>()
+        for (i in p.indices) {
+            val a = p[maxOf(0, i - 1)]; val b = p[minOf(p.size - 1, i + 1)]
+            val d = hypot(b.x - a.x, b.y - a.y).coerceAtLeast(1e-3f)
+            val h = (k[i] + more * (if (i == p.size - 1) 0.3f else 1f)) / 2
+            l.add(P(p[i].x - (b.y - a.y) / d * h, p[i].y + (b.x - a.x) / d * h)); r.add(P(p[i].x + (b.y - a.y) / d * h, p[i].y - (b.x - a.x) / d * h))
+        }
+        r.reverse()
+        return Path().poly(l + r)
     }
 
     fun draw(c: Canvas, e: Float) {
